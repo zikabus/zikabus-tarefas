@@ -35,7 +35,9 @@ const U = (id) => users[id] || { nome: "?" };
 const isSup = (u) => u && (u.papel === "sup" || u.papel === "admin");
 const pz = (t) => (t.aviso ? t.aviso.ate : t.prazo);
 const fmt = (t) => { const d = new Date(t), hoje = new Date(), am = new Date(); am.setDate(am.getDate() + 1); const hh = d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }); if (d.toDateString() === hoje.toDateString()) return "hoje, " + hh; if (d.toDateString() === am.toDateString()) return "amanhã, " + hh; return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) + ", " + hh; };
-const status = (t) => { if (t.feito) return ["Concluída", "c-done"]; if (pz(t) < Date.now()) return ["Atrasada", "c-late"]; if (t.aviso && t.aviso.tipo === "urg") return ["Urgente", "c-urg"]; if (t.aviso) return ["Até amanhã", "c-am"]; return ["No prazo", "c-ok"]; };
+const status = (t) => { if (t.feito) return ["Entregue", "c-done", "done"]; if (pz(t) < Date.now()) return ["Parada perdida", "c-late", "late"]; if (t.aviso && t.aviso.tipo === "urg") return ["Embarque urgente", "c-urg", "urg"]; if (t.aviso) return ["Até amanhã", "c-am", "am"]; return ["No horário", "c-ok", "ok"]; };
+const lineNo = (bid) => { const ids = Object.entries(users).filter(([, u]) => u.papel === "bol").sort((a, b) => (a[1].criado || 0) - (b[1].criado || 0)).map(([id]) => id); const n = ids.indexOf(bid) + 1; return String(n || 0).padStart(2, "0"); };
+let openLines = new Set();
 const toast = (tit, txt) => { const el = document.getElementById("toast"); el.innerHTML = `<div class="toast" role="status"><div class="dot"></div><div><b style="font-size:14px">${esc(tit)}</b><div style="font-size:14px">${esc(txt)}</div></div></div>`; clearTimeout(toast.t); toast.t = setTimeout(() => (el.innerHTML = ""), 4000); };
 const fail = (e) => { console.error(e); toast("Algo deu errado", e?.code === "permission-denied" ? "Você não tem permissão pra isso." : "Confira a internet e tente de novo."); };
 
@@ -85,14 +87,21 @@ async function setupPush(ask) {
 }
 
 // ---------- ícones e cabeçalho ----------
-const ic = { tasks: '<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/>', bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>', team: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>', key: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', back: '<path d="M15 18l-6-6 6-6"/>', plus: '<path d="M12 5v14M5 12h14"/>' };
+const ic = { tasks: '<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/>', bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>', team: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>', key: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', back: '<path d="M15 18l-6-6 6-6"/>', plus: '<path d="M12 5v14M5 12h14"/>', bus: '<rect x="3" y="5" width="18" height="11" rx="2"/><path d="M3 10h18"/><circle cx="7.5" cy="18.5" r="1.5"/><circle cx="16.5" cy="18.5" r="1.5"/>', route: '<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h8a3 3 0 0 0 0-6H8a3 3 0 0 1 0-6h8"/>', check: '<path d="M20 6 9 17l-5-5"/>', arrow: '<path d="M5 12h14"/><path d="M13 6l6 6-6 6"/>' };
 const svg = (n, s = 22) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ic[n]}</svg>`;
 const head = (t, s, back, noAcc) => `<div class="top">${back ? `<button class="icon" data-go="${back}" aria-label="Voltar">${svg("back")}</button>` : ""}<div style="flex:1">${back ? "" : `<img class="logo" src="logo.png" alt="ZikaBus LabMóvel">`}${s ? `<div class="sub">${esc(s)}</div>` : ""}<h1>${esc(t)}</h1></div>${back || noAcc ? "" : `<button class="icon" data-go="conta" aria-label="Minha conta">${svg("user", 20)}</button>`}</div>`;
 const unread = () => notifs.filter((n) => !n.lida).length;
 function nav() {
-  const it = isSup(me) ? [["home", "Equipe", "team"], ["avisos", "Avisos", "bell"]].concat(me.papel === "admin" ? [["admin", "Admin", "key"]] : []) : [["home", "Tarefas", "tasks"], ["avisos", "Avisos", "bell"]];
+  const it = isSup(me) ? [["home", "Frota", "bus"], ["avisos", "Avisos", "bell"]].concat(me.papel === "admin" ? [["admin", "Admin", "key"]] : []) : [["home", "Minha rota", "route"], ["avisos", "Avisos", "bell"]];
   const n = unread();
   return `<nav class="bar"><div>${it.map(([v, l, i]) => `<button data-go="${v}" class="${view === v ? "on" : ""}">${svg(i)}${l}${i === "bell" && n ? `<span class="badge">${n}</span>` : ""}</button>`).join("")}</div></nav>`;
+}
+const busSide = `<div class="bus" aria-hidden="true"><div class="body"></div><div class="wins"><i></i><i></i><i></i><i></i><i></i></div><div class="door"></div><div class="wh w1"></div><div class="wh w2"></div></div>`;
+const hero = (top, main, inner = "", bus = true) => `<header class="hero"><div class="row" style="align-items:center"><img class="logo-w" src="logo-branco.png" alt="ZikaBus LabMóvel"><button class="icon dk" data-go="conta" aria-label="Minha conta">${svg("user", 20)}</button></div>${top || main ? `<div class="sign"><span class="led s1">${esc(top)}</span><span class="led s2"><span class="${main.length > 22 ? "mq" : ""}">${esc(main)}</span></span></div>` : ""}${inner}${bus ? busSide : ""}</header>`;
+function stop(t) {
+  const [l, , k] = status(t);
+  const extra = t.aviso && !t.feito ? `Aviso de ${esc(U(t.aviso.por).nome)}${t.aviso.msg ? ": " + esc(t.aviso.msg) : ""}` : "por " + esc(U(t.por).nome);
+  return `<button class="stop ${k}" data-task="${esc(t.id)}"><span class="pin">${k === "done" ? svg("check", 12) : ""}</span><span class="tk"><span class="row"><span class="led tag">${l.toUpperCase()}</span><span class="when">${t.feito ? fmt(t.feito) : "até " + fmt(pz(t))}</span></span><b>${esc(t.tit)}</b><span class="sub">${extra}</span></span></button>`;
 }
 function taskCard(t) { const [s, c] = status(t); return `<button class="card task" data-task="${esc(t.id)}"><span class="row"><b>${esc(t.tit)}</b><span class="chip ${c}">${s}</span></span><span class="sub">${t.feito ? "Concluída " + fmt(t.feito) : "Prazo: " + fmt(pz(t))} · por ${esc(U(t.por).nome)}</span></button>`; }
 function pushCard() {
@@ -121,27 +130,43 @@ const V = {
   home() {
     if (!isSup(me)) {
       const pend = tasks.filter((t) => !t.feito).sort((a, b) => (b.aviso ? 1 : 0) - (a.aviso ? 1 : 0) || pz(a) - pz(b)), done = tasks.filter((t) => t.feito).sort((a, b) => b.feito - a.feito);
-      const av = pend.filter((t) => t.aviso);
-      return head("Olá, " + me.nome, "Bolsista") + `<div class="main">${pushCard()}${av.map((t) => `<div class="alert ${t.aviso.tipo === "urg" ? "" : "am"}"><b>${t.aviso.tipo === "urg" ? "Aviso urgente" : "Aviso"} de ${esc(U(t.aviso.por).nome)} · até ${fmt(t.aviso.ate)}</b><div>${esc(t.tit)}${t.aviso.msg ? ": " + esc(t.aviso.msg) : ""}</div></div>`).join("")}
-<div class="seg" role="tablist"><button class="${tab === "pend" ? "on" : ""}" data-tab="pend">Pendentes (${pend.length})</button><button class="${tab === "done" ? "on" : ""}" data-tab="done">Concluídas (${done.length})</button></div>
-${(tab === "pend" ? pend : done).map(taskCard).join("") || '<div class="card sub">Nada por aqui.</div>'}</div>`;
+      const next = pend[0];
+      return hero(`LINHA ${lineNo(uid)} · ${me.nome.toUpperCase()}${next ? " · PRÓXIMA PARADA" : ""}`, next ? next.tit.toUpperCase() : "SEM PARADAS PENDENTES") + `<div class="main">${pushCard()}
+<div class="row" style="align-items:baseline;padding-top:6px"><h1 class="h1">Minha rota</h1><span class="sub">${pend.length} ${pend.length === 1 ? "parada" : "paradas"} · ${done.length} ${done.length === 1 ? "feita" : "feitas"}</span></div>
+<div class="seg" role="tablist"><button class="${tab === "pend" ? "on" : ""}" data-tab="pend">Pendentes (${pend.length})</button><button class="${tab === "done" ? "on" : ""}" data-tab="done">Entregues (${done.length})</button></div>
+${(tab === "pend" ? pend : done).length ? `<div class="route">${(tab === "pend" ? pend : done).map(stop).join("")}</div>` : `<div class="empty">${svg("bus", 40)}<b>${tab === "pend" ? "Nenhuma parada pendente" : "Nenhuma entrega ainda"}</b><span class="sub">${tab === "pend" ? "Quando a supervisão criar uma tarefa, ela aparece aqui." : "As tarefas entregues ficam guardadas aqui."}</span></div>`}</div>`;
     }
-    const bols = Object.entries(users).filter(([, u]) => u.papel === "bol" && u.ativo && (filtro === "todos" || u.sup === uid)).sort((a, b) => a[1].nome.localeCompare(b[1].nome));
+    const bols = Object.entries(users).filter(([, u]) => u.papel === "bol" && u.ativo && (filtro === "todos" || u.sup === uid)).sort((a, b) => lineNo(a[0]).localeCompare(lineNo(b[0])));
     const ts = tasks.filter((t) => bols.some(([id]) => id === t.bol)), n = Date.now();
     const late = ts.filter((t) => !t.feito && pz(t) < n).length, hoje = ts.filter((t) => !t.feito && pz(t) >= n && new Date(pz(t)).toDateString() === new Date().toDateString()).length, done = ts.filter((t) => t.feito).length;
-    return head("Equipe", me.papel === "admin" ? "Admin · Supervisão" : "Supervisão") + `<div class="main">${pushCard()}<button class="btn" data-go="nova">${svg("plus", 18)} Nova tarefa</button>
-<div class="stats"><div class="card"><b style="color:var(--urg)">${late}</b><span class="sub">Atrasadas</span></div><div class="card"><b>${hoje}</b><span class="sub">Vencem hoje</span></div><div class="card"><b style="color:var(--ok)">${done}</b><span class="sub">Concluídas</span></div></div>
-<div class="seg"><button class="${filtro === "meus" ? "on" : ""}" data-f="meus">Meus bolsistas</button><button class="${filtro === "todos" ? "on" : ""}" data-f="todos">Todos</button></div>
-${bols.map(([bid, b]) => { const bt = tasks.filter((t) => t.bol === bid).sort((x, y) => (x.feito ? 1 : 0) - (y.feito ? 1 : 0) || pz(x) - pz(y)); return `<div style="display:flex;flex-direction:column;gap:8px"><div class="row" style="padding:4px 2px 0"><b>${esc(b.nome)}</b><span class="sub">com ${esc(U(b.sup).nome)} · ${bt.filter((t) => !t.feito).length} pendentes</span></div>${bt.map(taskCard).join("") || '<div class="card sub">Sem tarefas.</div>'}</div>`; }).join("") || `<div class="card sub">${filtro === "meus" ? 'Nenhum bolsista seu ainda. Veja em "Todos".' : "Nenhum bolsista cadastrado ainda."}</div>`}</div>`;
+    const pad = (x) => String(x).padStart(2, "0");
+    const counters = `<div class="row" style="align-items:center"><h1 class="h1 w">Painel da frota</h1><span class="led" style="color:var(--mint);font-size:18px">${me.papel === "admin" ? "ADMIN" : "SUPERVISÃO"}</span></div><div class="leds"><div><span class="led" style="color:var(--ora)">${pad(late)}</span><small>Atrasadas</small></div><div><span class="led" style="color:var(--yel)">${pad(hoje)}</span><small>Chegam hoje</small></div><div><span class="led" style="color:var(--mint)">${pad(done)}</span><small>Entregues</small></div></div>`;
+    const line = ([bid, b]) => {
+      const bt = tasks.filter((t) => t.bol === bid), pend = bt.filter((t) => !t.feito).sort((x, y) => pz(x) - pz(y)), dn = bt.filter((t) => t.feito).sort((x, y) => x.feito - y.feito);
+      const track = [...dn, ...pend].slice(-8), prog = bt.length ? Math.round((dn.length / bt.length) * 100) : 0, nx = pend[0], open = openLines.has(bid);
+      const [nl, , nk] = nx ? status(nx) : [];
+      return `<div class="line"><div class="row" style="align-items:center;gap:10px"><span class="led num">${lineNo(bid)}</span><b style="flex:1;font-size:16px">${esc(b.nome)}</b><span class="sub">com ${esc(U(b.sup).nome)}</span></div>
+${track.length > 1 ? `<div class="track"><i style="width:calc(${prog}% - 20px)"></i>${track.map((t) => `<span class="dot ${status(t)[2]}"></span>`).join("")}</div>` : ""}
+${nx ? `<div class="nextbar ${nk}"><button class="nx" data-task="${esc(nx.id)}"><b>${nl}:</b> ${esc(nx.tit)} · até ${fmt(pz(nx))}</button><button class="av" data-go="aviso" data-sel="${esc(nx.id)}">Avisar</button></div>` : `<div class="sub" style="color:var(--ok);font-weight:600">${bt.length ? "Linha em dia" : "Sem paradas ainda"}</div>`}
+${bt.length ? `<button class="more" data-open="${bid}">${open ? "Esconder paradas" : `Ver todas as paradas (${bt.length})`}</button>` : ""}
+${open ? `<div class="route">${[...pend, ...dn.reverse()].map(stop).join("")}</div>` : ""}</div>`;
+    };
+    return hero("", "", counters, false) + `<div class="main">${pushCard()}<div class="row" style="gap:8px"><div class="seg" style="flex:1"><button class="${filtro === "meus" ? "on" : ""}" data-f="meus">Minhas linhas</button><button class="${filtro === "todos" ? "on" : ""}" data-f="todos">Todas</button></div><button class="fab" data-go="nova" aria-label="Nova tarefa">${svg("plus", 20)}</button></div>
+${bols.map(line).join("") || `<div class="empty">${svg("bus", 40)}<b>${filtro === "meus" ? "Nenhuma linha sua ainda" : "Nenhum bolsista cadastrado"}</b><span class="sub">${filtro === "meus" ? 'Veja as linhas de todos em "Todas".' : me.papel === "admin" ? "Cadastre a equipe na aba Admin." : "Peça pro admin cadastrar a equipe."}</span></div>`}
+<div class="legend"><span><i class="dot done"></i>Entregue</span><span><i class="dot urg"></i>Urgente</span><span><i class="dot late"></i>Atrasada</span><span><i class="dot am"></i>Até amanhã</span><span><i class="dot ok"></i>No horário</span></div></div>`;
   },
   task() {
     const t = tasks.find((x) => x.id === sel); if (!t) return V.home();
-    const [s, c] = status(t), sup = isSup(me);
-    return head("Tarefa", "", "home") + `<div class="main"><span class="chip ${c}" style="align-self:flex-start">${s}</span><h2 style="margin:0;font-size:22px;line-height:1.25">${esc(t.tit)}</h2>${t.desc ? `<p style="margin:0;color:var(--mut);white-space:pre-line">${esc(t.desc)}</p>` : ""}
-<div class="card list"><div><span class="sub" style="flex:1">Bolsista</span><b>${esc(U(t.bol).nome)}</b></div><div><span class="sub" style="flex:1">Criada por</span><b>${esc(U(t.por).nome)}</b></div><div><span class="sub" style="flex:1">Prazo</span><b>${fmt(t.prazo)}</b></div>${t.aviso ? `<div><span class="sub" style="flex:1">Aviso</span><b>até ${fmt(t.aviso.ate)}</b></div>` : ""}</div>
-${t.feito ? `<div class="card"><b>Entregue ${fmt(t.feito)}</b><div><a href="${esc(t.link)}" target="_blank" rel="noopener">Abrir no Drive</a></div>${t.obs ? `<div class="sub">${esc(t.obs)}</div>` : ""}</div>${sup ? `<div><label for="dv">Pedir ajuste (opcional)</label><textarea id="dv" rows="2" placeholder="O que precisa mudar?"></textarea></div><button class="btn sec" id="devolver">Devolver para ajuste</button>` : ""}`
+    const [l, , k] = status(t), sup = isSup(me);
+    return `<div class="top"><button class="icon" data-go="home" aria-label="Voltar">${svg("back")}</button><span class="led" style="font-size:20px;color:var(--pri)">PARADA · LINHA ${lineNo(t.bol)}</span></div><div class="main">
+<div class="ticket${t.feito ? " feito" : ""}"><div class="tt ${k}"><span class="led">BILHETE · ${l.toUpperCase()}</span><h2>${esc(t.tit)}</h2></div>
+<div class="tgrid"><div><small>PASSAGEIRO</small><b>${esc(U(t.bol).nome)}</b></div><div><small>EMITIDO POR</small><b>${esc(U(t.por).nome)}</b></div><div><small>${t.feito ? "ENTREGUE" : "CHEGADA"}</small><b class="${t.feito ? "" : k}">${fmt(t.feito || pz(t))}</b></div></div>
+<div class="perf"></div>
+${t.desc ? `<p class="desc">${esc(t.desc)}</p>` : ""}${t.aviso && !t.feito ? `<p class="desc"><b>Aviso de ${esc(U(t.aviso.por).nome)}:</b> ${t.aviso.msg ? esc(t.aviso.msg) : "entregar até " + fmt(t.aviso.ate)}</p>` : ""}${!t.desc && !(t.aviso && !t.feito) ? '<p class="desc sub">Sem descrição.</p>' : ""}
+${t.feito ? `<div class="stamp">ENTREGUE ✓</div>` : ""}</div>
+${t.feito ? `<div class="card"><b>Entrega</b><div><a href="${esc(t.link)}" target="_blank" rel="noopener">Abrir no Drive</a></div>${t.obs ? `<div class="sub">${esc(t.obs)}</div>` : ""}</div>${sup ? `<div><label for="dv">Pedir ajuste (opcional)</label><textarea id="dv" rows="2" placeholder="O que precisa mudar?"></textarea></div><button class="btn sec" id="devolver">Devolver para ajuste</button>` : ""}`
         : sup ? `<button class="btn urg" data-go="aviso" data-sel="${esc(t.id)}">Dar aviso</button>`
-          : `<form id="fDone"><div class="field"><label for="dl">Link da entrega (Google Drive)</label><input id="dl" type="url" placeholder="https://drive.google.com/…" required><div class="sub" style="margin-top:6px">Suba o PDF, Word ou Excel na sua pasta do Drive do Zika e cole o link.</div></div><div class="field"><label for="do">Observação (opcional)</label><textarea id="do" rows="2"></textarea></div><p class="err" id="derr"></p><button class="btn">Marcar como concluída</button></form>`}
+          : `<form id="fDone"><div class="field"><label for="dl">Link da entrega (Google Drive)</label><input id="dl" type="url" placeholder="https://drive.google.com/…" required><div class="sub" style="margin-top:6px">Suba o PDF, Word ou Excel na sua pasta do Drive do Zika e cole o link.</div></div><div class="field"><label for="do">Recado pra supervisão (opcional)</label><textarea id="do" rows="2"></textarea></div><p class="err" id="derr"></p><button class="btn">${svg("arrow", 20)} Desembarcar: entregar tarefa</button><p class="sub" style="text-align:center;margin:8px 0 0">Ao entregar, a supervisão recebe o aviso.</p></form>`}
 ${sup ? `<div style="display:flex;gap:8px"><button class="btn sec" data-go="nova" data-edit="${esc(t.id)}">Editar</button><button class="btn sec" id="excluir" style="color:var(--urg)">Excluir</button></div>` : ""}</div>`;
   },
   aviso() {
@@ -253,6 +278,7 @@ document.addEventListener("click", async (e) => {
   const b = e.target.closest("button,[data-go]"); if (!b) return; const d = b.dataset;
   if (d.go) { if (d.go === "aviso") { avisoTipo = "urg"; avisoMin = 60; } if (d.go === "nova") { novaPri = "normal"; novaMin = 60; editId = d.edit || null; } delArm = false; go(d.go, d.sel ?? (d.go === "aviso" ? sel : null)); return; }
   if (d.task) { if (tasks.some((t) => t.id === d.task)) go("task", d.task); return; }
+  if (d.open) { openLines.has(d.open) ? openLines.delete(d.open) : openLines.add(d.open); render(); return; }
   if (d.tab) { tab = d.tab; render(); return; }
   if (d.f) { filtro = d.f; render(); return; }
   if (d.np) { novaPri = d.np; document.querySelectorAll("#npri button").forEach((x) => x.classList.toggle("on", x === b)); document.getElementById("npw").hidden = d.np !== "normal"; document.getElementById("nmw").hidden = d.np !== "urg"; document.getElementById("nhw").hidden = d.np !== "am"; document.getElementById("nhint").textContent = d.np === "am" ? "O bolsista recebe como aviso, com prazo pra amanhã no horário escolhido." : d.np === "urg" ? "O bolsista recebe como aviso urgente, no topo do app." : ""; return; }
