@@ -62,6 +62,7 @@ export default {
               token: t,
               notification: { title: n.tit || "ZikaBus Tarefas", body: n.txt || "" },
               data: { taskId: n.taskId || "", notifId },
+              android: { priority: "HIGH", notification: { tag: notifId, default_sound: true } },
               webpush: {
                 headers: { Urgency: "high", TTL: "86400" },
                 notification: { icon: env.APP_URL + "icon-192.png", badge: env.APP_URL + "icon-192.png", tag: notifId },

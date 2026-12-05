@@ -25,6 +25,11 @@ let uid = null, me = null, users = {}, tasks = [], notifs = [];
 let view = "home", sel = null, tab = "pend", filtro = "meus", avisoTipo = "urg", avisoMin = 60, novaPri = "normal", novaMin = 60, editId = null, delArm = false, busy = false;
 let unsubs = [], loaded = { users: false, tasks: false }, pendingHash = location.hash;
 let pushOk = false, messaging = null, swReg = null;
+// Dentro do APK Android (Capacitor) as notificações vêm pelo sistema do celular, não pelo navegador.
+const NATIVO = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+let NPush = null, nativePerm = "prompt";
+if (NATIVO) { try { NPush = window.capacitorExports?.registerPlugin ? window.capacitorExports.registerPlugin("PushNotifications") : window.Capacitor.Plugins?.PushNotifications || null; } catch { NPush = null; } }
+const APK_URL = "https://github.com/zikabus/zikabus-tarefas/releases/download/apk/zikabus-tarefas.apk";
 
 const U = (id) => users[id] || { nome: "?" };
 const isSup = (u) => u && (u.papel === "sup" || u.papel === "admin");
@@ -45,7 +50,26 @@ async function notify(to, tit, txt, taskId) {
 }
 const admins = () => Object.entries(users).filter(([, u]) => u.papel === "admin" && u.ativo).map(([id]) => id);
 
+async function setupNativePush(ask) {
+  try {
+    let p = await NPush.checkPermissions();
+    if (ask && p.receive !== "granted" && p.receive !== "denied") p = await NPush.requestPermissions();
+    nativePerm = p.receive;
+    if (p.receive !== "granted") { render(); return false; }
+    if (!setupNativePush.bound) {
+      setupNativePush.bound = true;
+      NPush.addListener("registration", (t) => { if (uid && t.value) setDoc(doc(db, "pushTokens", uid), { tokens: arrayUnion(t.value) }, { merge: true }).catch(() => {}); });
+      NPush.addListener("pushNotificationReceived", (n) => toast(n.title || "Aviso", n.body || ""));
+      NPush.addListener("pushNotificationActionPerformed", (a) => { const id = a.notification?.data?.taskId; pendingHash = id ? "#t-" + id : "#avisos"; if (loaded.tasks) openHash(); });
+    }
+    await NPush.register();
+    if (ask) toast("Notificações ativadas", "Você vai receber os avisos neste celular.");
+    render(); return true;
+  } catch (e) { console.warn("push nativo", e); if (ask) toast("Não deu pra ativar", "Confira as permissões do app nas configurações do celular."); return false; }
+}
+
 async function setupPush(ask) {
+  if (NATIVO) return NPush ? setupNativePush(ask) : false;
   if (!pushOk) return false;
   try {
     if (ask && Notification.permission === "default") await Notification.requestPermission();
@@ -72,6 +96,11 @@ function nav() {
 }
 function taskCard(t) { const [s, c] = status(t); return `<button class="card task" data-task="${esc(t.id)}"><span class="row"><b>${esc(t.tit)}</b><span class="chip ${c}">${s}</span></span><span class="sub">${t.feito ? "Concluída " + fmt(t.feito) : "Prazo: " + fmt(pz(t))} · por ${esc(U(t.por).nome)}</span></button>`; }
 function pushCard() {
+  if (NATIVO) {
+    if (!NPush || nativePerm === "granted") return "";
+    if (nativePerm === "denied") return `<div class="card hint">As notificações do app estão bloqueadas. Libere em Configurações → Apps → ZikaBus Tarefas → Notificações.</div>`;
+    return `<div class="card" style="display:flex;flex-direction:column;gap:10px"><b>Ative as notificações</b><span class="hint">Assim os avisos chegam no celular mesmo com o app fechado.</span><button class="btn" id="pushOn">Ativar notificações</button></div>`;
+  }
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent), standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
   if (!pushOk) return ios && !standalone ? `<div class="card hint">Pra receber notificações no iPhone, toque em <b>Compartilhar → Adicionar à Tela de Início</b> e abra o app por lá.</div>` : "";
   if (Notification.permission === "default") return `<div class="card" style="display:flex;flex-direction:column;gap:10px"><b>Ative as notificações</b><span class="hint">Assim os avisos chegam no celular mesmo com o app fechado.</span><button class="btn" id="pushOn">Ativar notificações</button></div>`;
@@ -84,7 +113,7 @@ const V = {
   login() {
     return `<div class="main" style="padding-top:48px"><div style="text-align:center;margin-bottom:24px"><img src="logo.png" alt="ZikaBus LabMóvel" class="logo" style="height:auto;width:230px;margin:0 auto 14px"><div style="width:48px;height:4px;border-radius:2px;background:var(--teal);margin:0 auto 12px"></div><h1 style="margin:0;font-size:22px">Tarefas da equipe</h1></div>
 <form id="fLogin"><div class="field"><label for="le">E-mail</label><input id="le" type="email" autocomplete="username" required></div><div class="field"><label for="ls">Senha</label><input id="ls" type="password" autocomplete="current-password" required></div><p class="err" id="lerr"></p><button class="btn">Entrar</button></form>
-<div class="card sub">Não tem conta ou esqueceu a senha? Fale com a supervisão.</div><div class="ver">Versão ${esc(verLabel())}</div></div>`;
+<div class="card sub">Não tem conta ou esqueceu a senha? Fale com a supervisão.</div>${!NATIVO && /android/i.test(navigator.userAgent) ? `<a class="btn sec" href="${APK_URL}" style="display:flex;align-items:center;justify-content:center;text-decoration:none">Baixar o app (APK Android)</a>` : ""}<div class="ver">Versão ${esc(verLabel())}</div></div>`;
   },
   semAcesso() {
     return `<div class="main" style="padding-top:64px"><img src="logo.png" alt="ZikaBus LabMóvel" class="logo" style="height:auto;width:200px;margin:0 auto 18px"><div class="card"><b>${me && me.ativo === false ? "Conta desativada" : "Sem acesso"}</b><p class="sub">${me && me.ativo === false ? "Sua conta foi desativada. Fale com a supervisão." : "Esse login ainda não faz parte da equipe. Fale com a supervisão."}</p></div><button class="btn sec" id="logout">Sair</button></div>`;
@@ -157,7 +186,7 @@ ${avisoTipo === "urg" ? `<div class="pills">${[30, 60, 120].map((m) => `<button 
     const hdr = me.troca ? head("Minha conta", "", null, true) : head("Minha conta", "", "home");
     return hdr + `<div class="main">${me.troca ? `<div class="alert am">Você entrou com a senha padrão. Crie a sua senha para continuar.</div>` : ""}<div class="card"><b>${esc(me.nome)}</b><div class="sub">${me.papel === "bol" ? "Bolsista · com " + esc(U(me.sup).nome) : me.papel === "admin" ? "Admin" : "Supervisor(a)"} · ${esc(me.email)}</div></div>
 <form id="fPass"><div class="field"><label for="pa">Senha atual</label><input id="pa" type="password" required autocomplete="current-password" placeholder="A senha que a supervisão te passou"></div><div class="field"><label for="pn">Nova senha</label><input id="pn" type="password" minlength="6" required autocomplete="new-password" placeholder="Mínimo de 6 caracteres"></div><div class="field"><label for="pc">Repita a nova senha</label><input id="pc" type="password" required autocomplete="new-password"></div><p class="err" id="perr"></p><button class="btn">Salvar nova senha</button></form>
-<button class="btn sec" id="logout" style="color:var(--urg)">Sair do app</button><div class="ver">Versão ${esc(verLabel())}${newVer ? ` · nova versão ${esc(newVer.version)} disponível` : " · atualizada"}</div><button class="btn sec" id="checkUpd">Procurar atualização</button></div>`;
+${!NATIVO && /android/i.test(navigator.userAgent) ? `<a class="btn sec" href="${APK_URL}" style="display:flex;align-items:center;justify-content:center;text-decoration:none">Baixar o app (APK Android)</a>` : ""}<button class="btn sec" id="logout" style="color:var(--urg)">Sair do app</button><div class="ver">Versão ${esc(verLabel())}${newVer ? ` · nova versão ${esc(newVer.version)} disponível` : " · atualizada"}</div><button class="btn sec" id="checkUpd">Procurar atualização</button></div>`;
   },
 };
 
@@ -207,7 +236,7 @@ function startData() {
     if (before && notifs.length > before && document.visibilityState === "visible") { const n = [...notifs].sort((a, b) => b.em - a.em)[0]; if (n && !n.lida) toast(n.tit, n.txt); }
     render(false);
   }, fail));
-  if (pushOk && Notification.permission === "granted") setupPush(false);
+  if (NATIVO ? !!NPush : pushOk && Notification.permission === "granted") setupPush(false);
 }
 function openHash() {
   const h = pendingHash || location.hash; pendingHash = "";
