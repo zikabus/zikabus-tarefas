@@ -12,7 +12,7 @@ service cloud.firestore {
     // Primeiro acesso do admin: só o e-mail definido aqui pode se cadastrar como admin.
     function bootstrapAdmin() {
       return signedIn() && request.auth.token.email != null
-        && request.auth.token.email.lower() == 'ADMIN_EMAIL_AQUI';
+        && request.auth.token.email.lower() == 'ctnsatano@gmail.com';
     }
 
     match /users/{uid} {

@@ -2,7 +2,8 @@
 import { readFileSync } from "node:fs";
 import { createSign } from "node:crypto";
 
-const sa = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT || "{}");
+let sa = {};
+try { sa = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT || "{}"); } catch { console.error("O secret FIREBASE_SERVICE_ACCOUNT não é o arquivo .json da conta de serviço do Firebase."); process.exit(1); }
 if (!sa.client_email) { console.error("FIREBASE_SERVICE_ACCOUNT ausente"); process.exit(1); }
 const project = sa.project_id;
 const b64 = (s) => Buffer.from(s).toString("base64url");

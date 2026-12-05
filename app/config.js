@@ -15,6 +15,6 @@ export const VAPID_KEY = "BM4pWVBnwvzkMwGWha63grZs8TTAnG1bimByfQvOXa87m074I8rgVC
 export const PUSH_URL = "https://zikabus-push.zikabusufpr.workers.dev/";
 
 // E-mail de login do admin (o único que pode criar contas). Tem que ser igual ao de firestore.rules.
-export const ADMIN_EMAIL = "ADMIN_EMAIL_AQUI";
+export const ADMIN_EMAIL = "ctnsatano@gmail.com";
 
 export const APP_VERSION = "1.0.0";
