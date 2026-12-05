@@ -35,7 +35,13 @@ service cloud.firestore {
       allow update: if sup()
         || (active() && resource.data.bol == request.auth.uid
             && request.resource.data.bol == resource.data.bol
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['feito', 'link', 'obs', 'aviso', 'visto']));
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['feito', 'link', 'obs', 'aviso', 'visto', 'check']));
+    }
+
+    // Agenda do ônibus: todos da equipe veem; só supervisão marca e edita.
+    match /eventos/{id} {
+      allow read: if active();
+      allow write: if sup();
     }
 
     match /notifs/{id} {

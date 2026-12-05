@@ -115,9 +115,22 @@ async function lembretes(env) {
   for (const r of rows) {
     const id = r.document.name.split("/").pop();
     const t = fields(r.document);
-    if (t.feito) continue;
     const dl = t.aviso && t.aviso.ate ? t.aviso.ate : t.prazo;
     if (!dl) continue;
+    // Tarefa que se repete: depois de entregue ou vencida, cria a próxima.
+    if (t.rep && !t.repGerada && (t.feito || now > dl)) {
+      let p = t.prazo;
+      do { const d = new Date(p); if (t.rep === "mes") d.setUTCMonth(d.getUTCMonth() + 1); else d.setUTCDate(d.getUTCDate() + 7); p = d.getTime(); } while (p <= now);
+      const nova = { bol: t.bol, por: t.por, tit: t.tit, desc: t.desc || "", prazo: p, criado: now, tipo: t.tipo || "", rep: t.rep, evento: "", check: (t.check || []).map((c) => ({ t: c.t, ok: false })) };
+      const cr = await fetch(`${FS}/tasks`, { method: "POST", headers: auth, body: JSON.stringify({ fields: toFs(nova) }) });
+      if (cr.ok) {
+        const novoId = (await cr.json()).name.split("/").pop();
+        await fetch(`${FS}/tasks/${id}?updateMask.fieldPaths=repGerada`, { method: "PATCH", headers: auth, body: JSON.stringify({ fields: { repGerada: { booleanValue: true } } }) });
+        await avisar(env, auth, t.bol, "Nova tarefa (repete " + (t.rep === "mes" ? "todo mês" : "toda semana") + ")", `${t.tit} · prazo ${new Date(p).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" })}`, novoId);
+        enviados++;
+      }
+    }
+    if (t.feito) continue;
     const bol = await user(t.bol);
     if (!bol || !bol.ativo) continue;
     // 2 horas antes do prazo (não repete o que um aviso urgente acabou de mandar)
@@ -171,6 +184,21 @@ async function whoIs(idToken, apiKey) {
   if (!r.ok) return null;
   const d = await r.json();
   return d.users && d.users[0] ? d.users[0].localId : null;
+}
+
+// Converte um objeto simples no formato de campos do Firestore (REST).
+function toFs(o) {
+  const v = (x) => {
+    if (typeof x === "string") return { stringValue: x };
+    if (typeof x === "boolean") return { booleanValue: x };
+    if (typeof x === "number") return Number.isInteger(x) ? { integerValue: String(x) } : { doubleValue: x };
+    if (Array.isArray(x)) return { arrayValue: { values: x.map(v) } };
+    if (x && typeof x === "object") return { mapValue: { fields: toFs(x) } };
+    return { nullValue: null };
+  };
+  const out = {};
+  for (const [k, x] of Object.entries(o)) if (x !== undefined) out[k] = v(x);
+  return out;
 }
 
 // Converte um documento do Firestore (formato REST) em objeto simples.
