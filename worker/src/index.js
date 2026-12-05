@@ -1,0 +1,148 @@
+// Servidor de notificações do ZikaBus Tarefas (Cloudflare Workers, plano gratuito).
+// O app grava a notificação no Firestore e chama este endereço com o id dela.
+// Aqui a gente confere quem pediu, lê os celulares do destinatário e manda o push pelo Firebase.
+
+const PROJECT = "zikabus-tarefas";
+const FS = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents`;
+let cachedToken = null;
+
+export default {
+  async fetch(req, env) {
+    const origin = req.headers.get("Origin") || "";
+    const allowed = (env.ALLOWED_ORIGINS || "").split(",");
+    const cors = {
+      "Access-Control-Allow-Origin": allowed.includes(origin) ? origin : allowed[0],
+      "Access-Control-Allow-Methods": "POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type, Authorization",
+      "Vary": "Origin",
+    };
+    const json = (obj, status = 200) =>
+      new Response(JSON.stringify(obj), { status, headers: { ...cors, "Content-Type": "application/json" } });
+
+    if (req.method === "OPTIONS") return new Response(null, { headers: cors });
+    if (req.method !== "POST") return json({ ok: true, servico: "zikabus-push" });
+
+    try {
+      const idToken = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+      const body = await req.json().catch(() => ({}));
+      const notifId = String(body.notifId || "");
+      if (!idToken || !/^[A-Za-z0-9]{1,40}$/.test(notifId)) return json({ erro: "pedido inválido" }, 400);
+
+      const uid = await whoIs(idToken, env.FIREBASE_API_KEY);
+      if (!uid) return json({ erro: "não autenticado" }, 401);
+
+      const sa = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT);
+      const token = await accessToken(sa);
+      const auth = { Authorization: `Bearer ${token}` };
+
+      const nr = await fetch(`${FS}/notifs/${notifId}`, { headers: auth });
+      if (!nr.ok) return json({ erro: "notificação não encontrada" }, 404);
+      const n = fields(await nr.json());
+      if (n.por !== uid) return json({ erro: "sem permissão" }, 403);
+      if (n.push === true) return json({ ok: true, repetida: true });
+
+      // Marca como enviada antes de mandar, pra não repetir se o app chamar duas vezes.
+      await fetch(`${FS}/notifs/${notifId}?updateMask.fieldPaths=push`, {
+        method: "PATCH", headers: { ...auth, "Content-Type": "application/json" },
+        body: JSON.stringify({ fields: { push: { booleanValue: true } } }),
+      });
+
+      const tr = await fetch(`${FS}/pushTokens/${encodeURIComponent(n.to)}`, { headers: auth });
+      if (!tr.ok) return json({ ok: true, enviados: 0 });
+      const tokens = fields(await tr.json()).tokens || [];
+
+      const link = env.APP_URL + (n.taskId ? `#t-${n.taskId}` : "#avisos");
+      const invalid = [];
+      let sent = 0;
+      for (const t of tokens) {
+        const r = await fetch(`https://fcm.googleapis.com/v1/projects/${PROJECT}/messages:send`, {
+          method: "POST", headers: { ...auth, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message: {
+              token: t,
+              notification: { title: n.tit || "ZikaBus Tarefas", body: n.txt || "" },
+              data: { taskId: n.taskId || "", notifId },
+              webpush: {
+                headers: { Urgency: "high", TTL: "86400" },
+                notification: { icon: env.APP_URL + "icon-192.png", badge: env.APP_URL + "icon-192.png", tag: notifId },
+                fcm_options: { link },
+              },
+            },
+          }),
+        });
+        if (r.ok) sent++;
+        else if (r.status === 404 || r.status === 400) invalid.push(t);
+      }
+
+      if (invalid.length) {
+        const keep = tokens.filter((t) => !invalid.includes(t));
+        await fetch(`${FS}/pushTokens/${encodeURIComponent(n.to)}?updateMask.fieldPaths=tokens`, {
+          method: "PATCH", headers: { ...auth, "Content-Type": "application/json" },
+          body: JSON.stringify({ fields: { tokens: { arrayValue: { values: keep.map((s) => ({ stringValue: s })) } } } }),
+        });
+      }
+      return json({ ok: true, enviados: sent });
+    } catch (e) {
+      return json({ erro: "falha no servidor" }, 500);
+    }
+  },
+};
+
+// Confere o login do app com o próprio Firebase e devolve o id da pessoa.
+async function whoIs(idToken, apiKey) {
+  const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${apiKey}`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ idToken }),
+  });
+  if (!r.ok) return null;
+  const d = await r.json();
+  return d.users && d.users[0] ? d.users[0].localId : null;
+}
+
+// Converte um documento do Firestore (formato REST) em objeto simples.
+function fields(docJson) {
+  const out = {};
+  const val = (v) => {
+    if (!v) return null;
+    if ("stringValue" in v) return v.stringValue;
+    if ("booleanValue" in v) return v.booleanValue;
+    if ("integerValue" in v) return Number(v.integerValue);
+    if ("doubleValue" in v) return v.doubleValue;
+    if ("arrayValue" in v) return (v.arrayValue.values || []).map(val);
+    if ("mapValue" in v) { const o = {}; for (const [k, x] of Object.entries(v.mapValue.fields || {})) o[k] = val(x); return o; }
+    return null;
+  };
+  for (const [k, v] of Object.entries(docJson.fields || {})) out[k] = val(v);
+  return out;
+}
+
+// Gera o acesso do Google a partir da chave da conta de serviço (assinatura RS256).
+async function accessToken(sa) {
+  const now = Math.floor(Date.now() / 1000);
+  if (cachedToken && cachedToken.exp > now + 60) return cachedToken.value;
+  const enc = (o) => b64url(new TextEncoder().encode(JSON.stringify(o)));
+  const head = enc({ alg: "RS256", typ: "JWT" });
+  const claim = enc({
+    iss: sa.client_email,
+    scope: "https://www.googleapis.com/auth/datastore https://www.googleapis.com/auth/firebase.messaging",
+    aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600,
+  });
+  const pem = sa.private_key.replace(/-----[^-]+-----/g, "").replace(/\s+/g, "");
+  const der = Uint8Array.from(atob(pem), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey("pkcs8", der, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(`${head}.${claim}`));
+  const jwt = `${head}.${claim}.${b64url(new Uint8Array(sig))}`;
+  const r = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: `grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=${jwt}`,
+  });
+  const d = await r.json();
+  if (!d.access_token) throw new Error("sem acesso do Google");
+  cachedToken = { value: d.access_token, exp: now + (d.expires_in || 3600) };
+  return d.access_token;
+}
+
+function b64url(bytes) {
+  let s = "";
+  for (const b of bytes) s += String.fromCharCode(b);
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}

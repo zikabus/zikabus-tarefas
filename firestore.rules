@@ -1,0 +1,53 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function myDoc() { return /databases/$(database)/documents/users/$(request.auth.uid); }
+    function hasDoc() { return signedIn() && exists(myDoc()); }
+    function me() { return get(myDoc()).data; }
+    function active() { return hasDoc() && me().ativo == true; }
+    function sup() { return active() && me().papel in ['sup', 'admin']; }
+    function admin() { return active() && me().papel == 'admin'; }
+    // Primeiro acesso do admin: só o e-mail definido aqui pode se cadastrar como admin.
+    function bootstrapAdmin() {
+      return signedIn() && request.auth.token.email != null
+        && request.auth.token.email.lower() == 'ADMIN_EMAIL_AQUI';
+    }
+
+    match /users/{uid} {
+      allow read: if active() || (signedIn() && request.auth.uid == uid);
+      allow create: if admin()
+        || (bootstrapAdmin() && uid == request.auth.uid
+            && request.resource.data.papel == 'admin' && request.resource.data.ativo == true);
+      // Admin edita qualquer conta; a própria pessoa só pode marcar que já trocou a senha.
+      allow update: if admin()
+        || (signedIn() && uid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['troca'])
+            && request.resource.data.troca == false);
+      allow delete: if admin();
+    }
+
+    match /tasks/{id} {
+      allow read: if sup() || (active() && resource.data.bol == request.auth.uid);
+      allow create, delete: if sup();
+      // Bolsista só pode concluir a própria tarefa (link, observação) e limpar o aviso.
+      allow update: if sup()
+        || (active() && resource.data.bol == request.auth.uid
+            && request.resource.data.bol == resource.data.bol
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['feito', 'link', 'obs', 'aviso']));
+    }
+
+    match /notifs/{id} {
+      allow read: if signedIn() && resource.data.to == request.auth.uid;
+      allow create: if active() && request.resource.data.por == request.auth.uid;
+      allow update: if signedIn() && resource.data.to == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lida']);
+    }
+
+    // Endereços de notificação de cada celular: só o dono escreve; o servidor lê com a chave secreta.
+    match /pushTokens/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+  }
+}

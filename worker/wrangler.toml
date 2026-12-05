@@ -1,0 +1,12 @@
+name = "zikabus-push"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+account_id = "c02fca822b4da0e9ba7a292136c44289"
+workers_dev = true
+
+[vars]
+FIREBASE_API_KEY = "AIzaSyB5Xm-naQhCCBWgsGnBc06NQ5Pbo1acxtI"
+APP_URL = "https://zikabus.github.io/zikabus-tarefas/"
+ALLOWED_ORIGINS = "https://zikabus.github.io"
+
+# FIREBASE_SERVICE_ACCOUNT é um segredo: o GitHub Actions envia com "wrangler secret put".

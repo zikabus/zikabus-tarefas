@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1E3866">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ZikaBus">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>ZikaBus Tarefas</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+/* VOICE: prático, calmo, de equipe. IDEA: a prancheta de tarefas do ônibus-laboratório.
+   PICTURE: o próprio app, uma coluna de celular. COLOUR: paleta ZikaBus (marinho, roxo de atenção, amarelo, verde-água).
+   TYPE: fonte do sistema, leve. LAYOUT: coluna única até 480px, navegação embaixo. */
+:root{color-scheme:light dark;--bg:light-dark(#F3F6F7,#0F1626);--card:light-dark(#FFFFFF,#18223A);--ink:light-dark(#17213A,#E8ECF4);--mut:light-dark(#4E5872,#A6B0C6);--line:light-dark(#D9DEE6,#2A3654);--pri:light-dark(#1E3866,#8FB0E8);--pritx:light-dark(#FFFFFF,#0F1626);--urg:light-dark(#7B1C4E,#E39AC0);--urgbg:light-dark(#F6E9F0,#3A1A2C);--urgbd:light-dark(#BE7A9D,#7B1C4E);--yel:#F4D27A;--yelbg:light-dark(#FBF0CF,#3A3218);--ok:light-dark(#32552A,#A0D5BF);--okbg:light-dark(#A0D5BF,#1E3A30);--teal:#5BB4B3;--ora:#F0B07A}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Roboto,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<style>
+#app{max-width:480px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column}
+.top{padding:18px 16px 10px;display:flex;align-items:center;gap:10px}
+.top h1{margin:0;font-size:22px;line-height:1.2}
+.sub{font-size:13px;color:var(--mut)}
+.logo{height:22px;width:auto;display:block;margin-bottom:6px}
+:root[data-theme=dark] .logo{filter:invert(1)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .logo{filter:invert(1)}}
+.main{flex:1;padding:0 16px 96px;display:flex;flex-direction:column;gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.btn{min-height:48px;border:0;border-radius:12px;background:var(--pri);color:var(--pritx);font-weight:600;padding:0 16px;cursor:pointer;width:100%}
+.btn.sec{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.btn.urg{background:var(--urg);color:#fff}
+.btn.sm{min-height:40px;width:auto;font-size:14px;padding:0 12px}
+.icon{width:44px;height:44px;border-radius:22px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;cursor:pointer;flex:none}
+label{font-size:14px;font-weight:600;display:block;margin-bottom:6px}
+input,select,textarea{width:100%;min-height:48px;border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:16px;background:var(--card)}
+textarea{resize:vertical}
+:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.field{margin-bottom:12px}
+.chip{font-size:12px;font-weight:600;border-radius:99px;padding:3px 9px;white-space:nowrap}
+.c-urg{background:var(--urgbg);color:var(--urg)}.c-am{background:var(--yel);color:#17213A}.c-ok{background:var(--okbg);color:var(--ok)}.c-late{background:var(--ora);color:#17213A}.c-done{background:var(--line);color:var(--mut)}
+.task{display:flex;flex-direction:column;gap:6px;cursor:pointer;text-align:left;width:100%;font-size:15px}
+.row{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}
+.seg{display:flex;gap:4px;background:var(--line);border-radius:12px;padding:4px}
+.seg button{flex:1;min-height:40px;border:0;border-radius:9px;background:transparent;font-size:14px;cursor:pointer;color:var(--mut)}
+.seg button.on{background:var(--card);color:var(--ink);font-weight:600}
+.alert{background:var(--urgbg);border:1px solid var(--urgbd);border-radius:14px;padding:12px 14px;font-size:14px}
+.alert.am{background:var(--yelbg);border-color:var(--yel)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stats .card{padding:10px 12px}.stats b{font-size:22px;display:block}
+nav.bar{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
+nav.bar div{display:flex;max-width:480px;width:100%}
+nav.bar button{flex:1;min-height:64px;border:0;background:none;font-size:12px;color:var(--mut);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;position:relative}
+nav.bar button.on{color:var(--pri);font-weight:600}
+.badge{position:absolute;top:8px;left:calc(50% + 6px);background:var(--urg);color:#fff;font-size:11px;border-radius:99px;padding:0 6px;line-height:18px}
+.toast{position:fixed;top:12px;left:50%;transform:translateX(-50%);width:min(440px,calc(100% - 24px));background:var(--card);border:1px solid var(--line);box-shadow:0 6px 24px rgba(0,0,0,.18);border-radius:16px;padding:12px 14px;display:flex;gap:10px;z-index:9;animation:drop .25s ease}
+@keyframes drop{from{transform:translate(-50%,-20px);opacity:0}}
+.dot{width:32px;height:32px;border-radius:9px;background:var(--pri);flex:none}
+.err{color:var(--urg);font-size:14px;margin:4px 0 0}
+.demo{font-size:12px;color:var(--mut)}
+.opt{display:flex;gap:12px;align-items:flex-start;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:14px;cursor:pointer;width:100%}
+.opt.on.u{border:2px solid var(--urg);background:var(--urgbg)}.opt.on.a{border:2px solid var(--yel);background:var(--yelbg)}
+.pills{display:flex;gap:6px;flex-wrap:wrap}.pills button{flex:1;min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer}.pills button.on{background:var(--pri);color:var(--pritx);border-color:var(--pri);font-weight:600}
+.list>div{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.list>div:last-child{border:0}
+a{color:var(--pri)}
+</style>
+<style>
+.top{padding-top:max(18px,env(safe-area-inset-top))}
+.center{min-height:60vh;display:grid;place-items:center;text-align:center;color:var(--mut)}
+.hint{font-size:13px;color:var(--mut)}
+</style>
+</head>
+<body>
+<div id="app"><div class="center">Carregando…</div></div>
+<div id="toast"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
