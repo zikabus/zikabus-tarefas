@@ -87,7 +87,7 @@ async function setupPush(ask) {
 }
 
 // ---------- ícones e cabeçalho ----------
-const ic = { tasks: '<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/>', bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>', team: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>', key: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', back: '<path d="M15 18l-6-6 6-6"/>', plus: '<path d="M12 5v14M5 12h14"/>', bus: '<rect x="3" y="5" width="18" height="11" rx="2"/><path d="M3 10h18"/><circle cx="7.5" cy="18.5" r="1.5"/><circle cx="16.5" cy="18.5" r="1.5"/>', route: '<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h8a3 3 0 0 0 0-6H8a3 3 0 0 1 0-6h8"/>', check: '<path d="M20 6 9 17l-5-5"/>', arrow: '<path d="M5 12h14"/><path d="M13 6l6 6-6 6"/>' };
+const ic = { tasks: '<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/>', bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>', team: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>', key: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', back: '<path d="M15 18l-6-6 6-6"/>', plus: '<path d="M12 5v14M5 12h14"/>', bus: '<rect x="3" y="5" width="18" height="11" rx="2"/><path d="M3 10h18"/><circle cx="7.5" cy="18.5" r="1.5"/><circle cx="16.5" cy="18.5" r="1.5"/>', route: '<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h8a3 3 0 0 0 0-6H8a3 3 0 0 1 0-6h8"/>', check: '<path d="M20 6 9 17l-5-5"/>', eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', arrow: '<path d="M5 12h14"/><path d="M13 6l6 6-6 6"/>' };
 const svg = (n, s = 22) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ic[n]}</svg>`;
 const head = (t, s, back, noAcc) => `<div class="top">${back ? `<button class="icon" data-go="${back}" aria-label="Voltar">${svg("back")}</button>` : ""}<div style="flex:1">${back ? "" : `<img class="logo" src="logo.png" alt="ZikaBus LabMóvel">`}${s ? `<div class="sub">${esc(s)}</div>` : ""}<h1>${esc(t)}</h1></div>${back || noAcc ? "" : `<button class="icon" data-go="conta" aria-label="Minha conta">${svg("user", 20)}</button>`}</div>`;
 const unread = () => notifs.filter((n) => !n.lida).length;
@@ -98,9 +98,24 @@ function nav() {
 }
 const busSide = `<div class="bus" aria-hidden="true"><div class="body"></div><div class="wins"><i></i><i></i><i></i><i></i><i></i></div><div class="door"></div><div class="wh w1"></div><div class="wh w2"></div></div>`;
 const hero = (top, main, inner = "", bus = true) => `<header class="hero"><div class="row" style="align-items:center"><img class="logo-w" src="logo-branco.png" alt="ZikaBus LabMóvel"><button class="icon dk" data-go="conta" aria-label="Minha conta">${svg("user", 20)}</button></div>${top || main ? `<div class="sign"><span class="led s1">${esc(top)}</span><span class="led s2"><span class="${main.length > 22 ? "mq" : ""}">${esc(main)}</span></span></div>` : ""}${inner}${bus ? busSide : ""}</header>`;
+const top2 = (led, title, back = "home", noAcc = false) => `<header class="hero compact"><div class="row" style="align-items:center;gap:10px">${back ? `<button class="icon dk" data-go="${back}" aria-label="Voltar">${svg("back")}</button>` : `<img class="logo-w" src="logo-branco.png" alt="ZikaBus LabMóvel">`}<span class="led" style="color:var(--mint);font-size:18px;flex:1;text-align:${back ? "left" : "right"}">${esc(led)}</span>${back || noAcc ? "" : `<button class="icon dk" data-go="conta" aria-label="Minha conta">${svg("user", 20)}</button>`}</div>${title ? `<h1 class="h1 w">${esc(title)}</h1>` : ""}</header>`;
+const vistoTxt = (t) => { if (t.feito) return ""; if (t.aviso) return t.aviso.visto ? `Aviso visto ${fmt(t.aviso.visto)}` : "Aviso ainda não visto"; return t.visto ? `Vista ${fmt(t.visto)}` : "Ainda não vista"; };
+// Bolsista: marca como vistas as tarefas e avisos que apareceram na tela dele.
+function marcarVistos() {
+  if (!me || isSup(me) || marcarVistos.busy) return;
+  const falta = tasks.filter((t) => !t.feito && (!t.visto || (t.aviso && !t.aviso.visto)));
+  if (!falta.length) return;
+  marcarVistos.busy = true;
+  setTimeout(() => {
+    const b = writeBatch(db), agora = Date.now();
+    falta.forEach((t) => { const up = {}; if (!t.visto) up.visto = agora; if (t.aviso && !t.aviso.visto) up["aviso.visto"] = agora; b.update(doc(db, "tasks", t.id), up); });
+    b.commit().catch(() => {}).finally(() => (marcarVistos.busy = false));
+  }, 800);
+}
 function stop(t) {
   const [l, , k] = status(t);
-  const extra = t.aviso && !t.feito ? `Aviso de ${esc(U(t.aviso.por).nome)}${t.aviso.msg ? ": " + esc(t.aviso.msg) : ""}` : "por " + esc(U(t.por).nome);
+  let extra = t.aviso && !t.feito ? `Aviso de ${esc(U(t.aviso.por).nome)}${t.aviso.msg ? ": " + esc(t.aviso.msg) : ""}` : "por " + esc(U(t.por).nome);
+  if (isSup(me) && !t.feito) extra += ` · <span class="seen ${/não/.test(vistoTxt(t)) ? "no" : ""}">${svg("eye", 13)} ${vistoTxt(t)}</span>`;
   return `<button class="stop ${k}" data-task="${esc(t.id)}"><span class="pin">${k === "done" ? svg("check", 12) : ""}</span><span class="tk"><span class="row"><span class="led tag">${l.toUpperCase()}</span><span class="when">${t.feito ? fmt(t.feito) : "até " + fmt(pz(t))}</span></span><b>${esc(t.tit)}</b><span class="sub">${extra}</span></span></button>`;
 }
 function taskCard(t) { const [s, c] = status(t); return `<button class="card task" data-task="${esc(t.id)}"><span class="row"><b>${esc(t.tit)}</b><span class="chip ${c}">${s}</span></span><span class="sub">${t.feito ? "Concluída " + fmt(t.feito) : "Prazo: " + fmt(pz(t))} · por ${esc(U(t.por).nome)}</span></button>`; }
@@ -120,8 +135,8 @@ function pushCard() {
 // ---------- telas ----------
 const V = {
   login() {
-    return `<div class="main" style="padding-top:48px"><div style="text-align:center;margin-bottom:24px"><img src="logo.png" alt="ZikaBus LabMóvel" class="logo" style="height:auto;width:230px;margin:0 auto 14px"><div style="width:48px;height:4px;border-radius:2px;background:var(--teal);margin:0 auto 12px"></div><h1 style="margin:0;font-size:22px">Tarefas da equipe</h1></div>
-<form id="fLogin"><div class="field"><label for="le">E-mail</label><input id="le" type="email" autocomplete="username" required></div><div class="field"><label for="ls">Senha</label><input id="ls" type="password" autocomplete="current-password" required></div><p class="err" id="lerr"></p><button class="btn">Entrar</button></form>
+    return `<header class="hero"><img class="logo-w" src="logo-branco.png" alt="ZikaBus LabMóvel" style="height:26px"><div class="sign"><span class="led s1">LABMÓVEL ZIKABUS · TAREFAS DA EQUIPE</span><span class="led s2">BEM-VINDO A BORDO</span></div>${busSide}</header><div class="main">
+<form id="fLogin" class="card form"><div class="field"><label for="le">E-mail</label><input id="le" type="email" autocomplete="username" required></div><div class="field"><label for="ls">Senha</label><input id="ls" type="password" autocomplete="current-password" required></div><p class="err" id="lerr"></p><button class="btn">${svg("arrow", 20)} Embarcar</button></form>
 <div class="card sub">Não tem conta ou esqueceu a senha? Fale com a supervisão.</div>${!NATIVO && /android/i.test(navigator.userAgent) ? `<a class="btn sec" href="${APK_URL}" style="display:flex;align-items:center;justify-content:center;text-decoration:none">Baixar o app (APK Android)</a>` : ""}<div class="ver">Versão ${esc(verLabel())}</div></div>`;
   },
   semAcesso() {
@@ -130,7 +145,7 @@ const V = {
   home() {
     if (!isSup(me)) {
       const pend = tasks.filter((t) => !t.feito).sort((a, b) => (b.aviso ? 1 : 0) - (a.aviso ? 1 : 0) || pz(a) - pz(b)), done = tasks.filter((t) => t.feito).sort((a, b) => b.feito - a.feito);
-      const next = pend[0];
+      const next = pend[0]; marcarVistos();
       return hero(`LINHA ${lineNo(uid)} · ${me.nome.toUpperCase()}${next ? " · PRÓXIMA PARADA" : ""}`, next ? next.tit.toUpperCase() : "SEM PARADAS PENDENTES") + `<div class="main">${pushCard()}
 <div class="row" style="align-items:baseline;padding-top:6px"><h1 class="h1">Minha rota</h1><span class="sub">${pend.length} ${pend.length === 1 ? "parada" : "paradas"} · ${done.length} ${done.length === 1 ? "feita" : "feitas"}</span></div>
 <div class="seg" role="tablist"><button class="${tab === "pend" ? "on" : ""}" data-tab="pend">Pendentes (${pend.length})</button><button class="${tab === "done" ? "on" : ""}" data-tab="done">Entregues (${done.length})</button></div>
@@ -147,7 +162,7 @@ ${(tab === "pend" ? pend : done).length ? `<div class="route">${(tab === "pend" 
       const [nl, , nk] = nx ? status(nx) : [];
       return `<div class="line"><div class="row" style="align-items:center;gap:10px"><span class="led num">${lineNo(bid)}</span><b style="flex:1;font-size:16px">${esc(b.nome)}</b><span class="sub">com ${esc(U(b.sup).nome)}</span></div>
 ${track.length > 1 ? `<div class="track"><i style="width:calc(${prog}% - 20px)"></i>${track.map((t) => `<span class="dot ${status(t)[2]}"></span>`).join("")}</div>` : ""}
-${nx ? `<div class="nextbar ${nk}"><button class="nx" data-task="${esc(nx.id)}"><b>${nl}:</b> ${esc(nx.tit)} · até ${fmt(pz(nx))}</button><button class="av" data-go="aviso" data-sel="${esc(nx.id)}">Avisar</button></div>` : `<div class="sub" style="color:var(--ok);font-weight:600">${bt.length ? "Linha em dia" : "Sem paradas ainda"}</div>`}
+${nx ? `<div class="nextbar ${nk}"><button class="nx" data-task="${esc(nx.id)}"><b>${nl}:</b> ${esc(nx.tit)} · até ${fmt(pz(nx))}<span class="seen ${/não/.test(vistoTxt(nx)) ? "no" : ""}">${svg("eye", 13)} ${vistoTxt(nx)}</span></button><button class="av" data-go="aviso" data-sel="${esc(nx.id)}">Avisar</button></div>` : `<div class="sub" style="color:var(--ok);font-weight:600">${bt.length ? "Linha em dia" : "Sem paradas ainda"}</div>`}
 ${bt.length ? `<button class="more" data-open="${bid}">${open ? "Esconder paradas" : `Ver todas as paradas (${bt.length})`}</button>` : ""}
 ${open ? `<div class="route">${[...pend, ...dn.reverse()].map(stop).join("")}</div>` : ""}</div>`;
     };
@@ -162,7 +177,7 @@ ${bols.map(line).join("") || `<div class="empty">${svg("bus", 40)}<b>${filtro ==
 <div class="ticket${t.feito ? " feito" : ""}"><div class="tt ${k}"><span class="led">BILHETE · ${l.toUpperCase()}</span><h2>${esc(t.tit)}</h2></div>
 <div class="tgrid"><div><small>PASSAGEIRO</small><b>${esc(U(t.bol).nome)}</b></div><div><small>EMITIDO POR</small><b>${esc(U(t.por).nome)}</b></div><div><small>${t.feito ? "ENTREGUE" : "CHEGADA"}</small><b class="${t.feito ? "" : k}">${fmt(t.feito || pz(t))}</b></div></div>
 <div class="perf"></div>
-${t.desc ? `<p class="desc">${esc(t.desc)}</p>` : ""}${t.aviso && !t.feito ? `<p class="desc"><b>Aviso de ${esc(U(t.aviso.por).nome)}:</b> ${t.aviso.msg ? esc(t.aviso.msg) : "entregar até " + fmt(t.aviso.ate)}</p>` : ""}${!t.desc && !(t.aviso && !t.feito) ? '<p class="desc sub">Sem descrição.</p>' : ""}
+${t.desc ? `<p class="desc">${esc(t.desc)}</p>` : ""}${t.aviso && !t.feito ? `<p class="desc"><b>Aviso de ${esc(U(t.aviso.por).nome)}:</b> ${t.aviso.msg ? esc(t.aviso.msg) : "entregar até " + fmt(t.aviso.ate)}</p>` : ""}${!t.desc && !(t.aviso && !t.feito) ? '<p class="desc sub">Sem descrição.</p>' : ""}${sup && !t.feito ? `<p class="desc"><span class="seen ${/não/.test(vistoTxt(t)) ? "no" : ""}">${svg("eye", 14)} ${vistoTxt(t)}</span></p>` : ""}
 ${t.feito ? `<div class="stamp">ENTREGUE ✓</div>` : ""}</div>
 ${t.feito ? `<div class="card"><b>Entrega</b><div><a href="${esc(t.link)}" target="_blank" rel="noopener">Abrir no Drive</a></div>${t.obs ? `<div class="sub">${esc(t.obs)}</div>` : ""}</div>${sup ? `<div><label for="dv">Pedir ajuste (opcional)</label><textarea id="dv" rows="2" placeholder="O que precisa mudar?"></textarea></div><button class="btn sec" id="devolver">Devolver para ajuste</button>` : ""}`
         : sup ? `<button class="btn urg" data-go="aviso" data-sel="${esc(t.id)}">Dar aviso</button>`
@@ -171,7 +186,7 @@ ${sup ? `<div style="display:flex;gap:8px"><button class="btn sec" data-go="nova
   },
   aviso() {
     const t = tasks.find((x) => x.id === sel); if (!t) return V.home();
-    return head("Dar aviso", "", "home") + `<div class="main"><div class="card"><div class="sub">Tarefa de ${esc(U(t.bol).nome)}</div><b>${esc(t.tit)}</b></div>
+    return top2("AVISO DE EMBARQUE · LINHA " + lineNo(t.bol), "Dar aviso") + `<div class="main"><div class="card"><div class="sub">Tarefa de ${esc(U(t.bol).nome)}</div><b>${esc(t.tit)}</b>${t.aviso ? `<div class="sub" style="margin-top:6px">Já tem aviso até ${fmt(t.aviso.ate)} · ${t.aviso.visto ? "visto " + fmt(t.aviso.visto) : "ainda não visto"}</div>` : ""}</div>
 <button class="opt a ${avisoTipo === "am" ? "on" : ""}" data-tipo="am"><span><b>Preciso até amanhã</b><div class="sub">Você escolhe o horário (padrão 8h).</div></span></button>
 ${avisoTipo === "am" ? `<div><label for="ah">Até que horas amanhã?</label><input id="ah" type="time" value="08:00"></div>` : ""}
 <button class="opt u ${avisoTipo === "urg" ? "on" : ""}" data-tipo="urg"><span><b>Urgente</b><div class="sub">O mais breve possível.</div></span></button>
@@ -182,20 +197,20 @@ ${avisoTipo === "urg" ? `<div class="pills">${[30, 60, 120].map((m) => `<button 
   nova() {
     const E = editId && tasks.find((x) => x.id === editId);
     const bols = Object.entries(users).filter(([, u]) => u.papel === "bol" && u.ativo).sort((a, b) => a[1].nome.localeCompare(b[1].nome));
-    if (!bols.length) return head("Nova tarefa", "", "home") + `<div class="main"><div class="card sub">Ainda não tem bolsista cadastrado. ${me.papel === "admin" ? "Cadastre na aba Admin." : "Peça pro admin cadastrar."}</div></div>`;
+    if (!bols.length) return top2("NOVO BILHETE", "Nova tarefa") + `<div class="main"><div class="card sub">Ainda não tem bolsista cadastrado. ${me.papel === "admin" ? "Cadastre na aba Admin." : "Peça pro admin cadastrar."}</div></div>`;
     const d = E ? new Date(E.prazo) : new Date(Date.now() + D); if (!E) d.setMinutes(0);
     const iso = new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
-    return head(E ? "Editar tarefa" : "Nova tarefa", "", "home") + `<form class="main" id="fNova"><div class="field"><label for="nb">Bolsista</label><select id="nb">${bols.map(([id, b]) => `<option value="${id}" ${E && E.bol === id ? "selected" : ""}>${esc(b.nome)}</option>`).join("")}</select></div><div class="field"><label for="nt">Título</label><input id="nt" required maxlength="120" value="${E ? esc(E.tit) : ""}"></div><div class="field"><label for="nd">Descrição</label><textarea id="nd" rows="3" maxlength="2000">${E ? esc(E.desc) : ""}</textarea></div>
+    return top2(E ? "EDITAR BILHETE" : "NOVO BILHETE", E ? "Editar tarefa" : "Nova tarefa") + `<form class="main" id="fNova"><div class="card form"><div class="field"><label for="nb">Bolsista</label><select id="nb">${bols.map(([id, b]) => `<option value="${id}" ${E && E.bol === id ? "selected" : ""}>${esc(b.nome)}</option>`).join("")}</select></div><div class="field"><label for="nt">Título</label><input id="nt" required maxlength="120" value="${E ? esc(E.tit) : ""}"></div><div class="field"><label for="nd">Descrição</label><textarea id="nd" rows="3" maxlength="2000">${E ? esc(E.desc) : ""}</textarea></div>
 <div class="field"><span style="font-size:14px;font-weight:600;display:block;margin-bottom:6px">Prioridade</span><div class="pills" id="npri"><button type="button" data-np="normal" class="on">Normal</button><button type="button" data-np="am">Até amanhã</button><button type="button" data-np="urg">Urgente</button></div></div>
 <div class="field" id="npw"><label for="np">Prazo</label><input id="np" type="datetime-local" value="${iso}"></div>
 <div class="field" id="nhw" hidden><label for="nh">Até que horas amanhã?</label><input id="nh" type="time" value="08:00"></div>
 <div class="field" id="nmw" hidden><span style="font-size:14px;font-weight:600;display:block;margin-bottom:6px">Entregar em</span><div class="pills" id="nmin">${[30, 60, 120].map((m) => `<button type="button" data-nm="${m}" class="${m === 60 ? "on" : ""}">${m < 60 ? m + " min" : m / 60 + " h"}</button>`).join("")}</div></div>
 <div class="sub" id="nhint" style="margin:-4px 0 4px"></div>
-<button class="btn">${E ? "Salvar alterações" : "Criar tarefa"}</button></form>`;
+</div><button class="btn">${E ? "Salvar alterações" : "Emitir bilhete: criar tarefa"}</button></form>`;
   },
   avisos() {
     const ns = [...notifs].sort((a, b) => b.em - a.em).slice(0, 60);
-    const h = head("Avisos", "Notificações") + `<div class="main">${pushCard()}${ns.map((n) => `<button class="card" ${n.taskId ? `data-task="${esc(n.taskId)}"` : ""} style="display:flex;gap:10px;text-align:left;width:100%;cursor:pointer;${n.lida ? "" : "border-color:var(--pri)"}"><div class="dot"></div><div><b style="font-size:15px">${esc(n.tit)}</b><div style="font-size:14px">${esc(n.txt)}</div><div class="sub">${fmt(n.em)}</div></div></button>`).join("") || '<div class="card sub">Nenhuma notificação ainda.</div>'}</div>`;
+    const h = top2("PAINEL DE AVISOS", "Avisos", null) + `<div class="main">${pushCard()}${ns.map((n) => `<button class="note${n.lida ? "" : " new"}" ${n.taskId ? `data-task="${esc(n.taskId)}"` : ""}><span class="led when">${esc(fmt(n.em).toUpperCase())}</span><b>${esc(n.tit)}</b><span>${esc(n.txt)}</span></button>`).join("") || `<div class="empty">${svg("bell", 40)}<b>Nenhum aviso ainda</b><span class="sub">Os avisos da equipe aparecem aqui.</span></div>`}</div>`;
     const novas = ns.filter((n) => !n.lida);
     if (novas.length && !V.marking) { V.marking = true; setTimeout(() => { const b = writeBatch(db); novas.forEach((n) => b.update(doc(db, "notifs", n.id), { lida: true })); b.commit().catch(() => {}).finally(() => (V.marking = false)); }, 300); }
     return h;
@@ -204,11 +219,11 @@ ${avisoTipo === "urg" ? `<div class="pills">${[30, 60, 120].map((m) => `<button 
     if (me.papel !== "admin") return V.home();
     const ps = Object.entries(users).filter(([id]) => id !== uid).sort((a, b) => a[1].nome.localeCompare(b[1].nome));
     const sups = Object.entries(users).filter(([, u]) => isSup(u) && u.ativo);
-    return head("Equipe e contas", "Só o admin") + `<div class="main"><form class="card" id="fUser"><b style="display:block;margin-bottom:10px">Cadastrar pessoa</b><div class="field"><label for="un">Nome</label><input id="un" required maxlength="60"></div><div class="field"><label for="ue">E-mail</label><input id="ue" type="email" required></div><div class="field"><label for="us">Senha padrão</label><input id="us" value="zikabus2027" required minlength="6"></div><div class="field"><label for="up">Papel</label><select id="up"><option value="bol">Bolsista</option><option value="sup">Supervisor</option></select></div><div class="field" id="usupw"><label for="usup">Supervisor responsável</label><select id="usup">${sups.map(([id, s]) => `<option value="${id}">${esc(s.nome)}</option>`).join("")}</select></div><p class="err" id="uerr"></p><button class="btn">Criar conta</button><div class="sub" style="margin-top:8px">No primeiro acesso, o app pede pra pessoa criar a própria senha.</div></form>
-<b>Pessoas</b><div class="card list">${ps.map(([id, u]) => `<div><div style="flex:1 1 100%"><b style="font-size:15px">${esc(u.nome)}</b><div class="sub">${esc(u.email)} · ${u.papel === "bol" ? "Bolsista" : "Supervisor(a)"}${u.ativo ? "" : " · desativado"}</div></div>${u.papel === "bol" ? `<label class="sub" style="flex:1 1 100%;margin:0;font-weight:400" for="sup-${id}">Supervisor responsável</label><select id="sup-${id}" data-supof="${id}" style="flex:1 1 100%;min-height:44px">${sups.map(([sid, s]) => `<option value="${sid}" ${sid === u.sup ? "selected" : ""}>${esc(s.nome)}</option>`).join("")}</select>` : ""}<button class="btn sec sm" style="flex:1" data-reset="${id}">Enviar e-mail de senha</button><button class="btn sec sm" style="flex:1" data-toggle="${id}">${u.ativo ? "Desativar" : "Ativar"}</button></div>`).join("") || '<div class="sub">Ninguém cadastrado ainda.</div>'}</div></div>`;
+    return top2("TRIPULAÇÃO", "Equipe e contas", null) + `<div class="main"><form class="card form" id="fUser"><b style="display:block;margin-bottom:10px">Cadastrar pessoa</b><div class="field"><label for="un">Nome</label><input id="un" required maxlength="60"></div><div class="field"><label for="ue">E-mail</label><input id="ue" type="email" required></div><div class="field"><label for="us">Senha padrão</label><input id="us" value="zikabus2027" required minlength="6"></div><div class="field"><label for="up">Papel</label><select id="up"><option value="bol">Bolsista</option><option value="sup">Supervisor</option></select></div><div class="field" id="usupw"><label for="usup">Supervisor responsável</label><select id="usup">${sups.map(([id, s]) => `<option value="${id}">${esc(s.nome)}</option>`).join("")}</select></div><p class="err" id="uerr"></p><button class="btn">Criar conta</button><div class="sub" style="margin-top:8px">No primeiro acesso, o app pede pra pessoa criar a própria senha.</div></form>
+<span class="led" style="font-size:20px;color:var(--pri)">TRIPULAÇÃO (${ps.length})</span><div class="card list">${ps.map(([id, u]) => `<div><div style="flex:1 1 100%"><b style="font-size:15px">${esc(u.nome)}</b><div class="sub">${esc(u.email)} · ${u.papel === "bol" ? "Bolsista" : "Supervisor(a)"}${u.ativo ? "" : " · desativado"}</div></div>${u.papel === "bol" ? `<label class="sub" style="flex:1 1 100%;margin:0;font-weight:400" for="sup-${id}">Supervisor responsável</label><select id="sup-${id}" data-supof="${id}" style="flex:1 1 100%;min-height:44px">${sups.map(([sid, s]) => `<option value="${sid}" ${sid === u.sup ? "selected" : ""}>${esc(s.nome)}</option>`).join("")}</select>` : ""}<button class="btn sec sm" style="flex:1" data-reset="${id}">Enviar e-mail de senha</button><button class="btn sec sm" style="flex:1" data-toggle="${id}">${u.ativo ? "Desativar" : "Ativar"}</button></div>`).join("") || '<div class="sub">Ninguém cadastrado ainda.</div>'}</div></div>`;
   },
   conta() {
-    const hdr = me.troca ? head("Minha conta", "", null, true) : head("Minha conta", "", "home");
+    const hdr = me.troca ? top2("BEM-VINDO A BORDO", "Crie sua senha", null, true) : top2("MEU BILHETE", "Minha conta");
     return hdr + `<div class="main">${me.troca ? `<div class="alert am">Você entrou com a senha padrão. Crie a sua senha para continuar.</div>` : ""}<div class="card"><b>${esc(me.nome)}</b><div class="sub">${me.papel === "bol" ? "Bolsista · com " + esc(U(me.sup).nome) : me.papel === "admin" ? "Admin" : "Supervisor(a)"} · ${esc(me.email)}</div></div>
 <form id="fPass"><div class="field"><label for="pa">Senha atual</label><input id="pa" type="password" required autocomplete="current-password" placeholder="A senha que a supervisão te passou"></div><div class="field"><label for="pn">Nova senha</label><input id="pn" type="password" minlength="6" required autocomplete="new-password" placeholder="Mínimo de 6 caracteres"></div><div class="field"><label for="pc">Repita a nova senha</label><input id="pc" type="password" required autocomplete="new-password"></div><p class="err" id="perr"></p><button class="btn">Salvar nova senha</button></form>
 ${!NATIVO && /android/i.test(navigator.userAgent) ? `<a class="btn sec" href="${APK_URL}" style="display:flex;align-items:center;justify-content:center;text-decoration:none">Baixar o app (APK Android)</a>` : ""}<button class="btn sec" id="logout" style="color:var(--urg)">Sair do app</button><div class="ver">Versão ${esc(verLabel())}${newVer ? ` · nova versão ${esc(newVer.version)} disponível` : " · atualizada"}</div><button class="btn sec" id="checkUpd">Procurar atualização</button></div>`;
@@ -343,7 +358,7 @@ document.addEventListener("submit", async (e) => {
       const data = { bol: v("nb"), tit: v("nt"), desc: v("nd"), prazo };
       const aviso = novaPri !== "normal" ? { tipo: novaPri, ate: prazo, msg: "", por: uid } : null;
       if (editId) {
-        await updateDoc(doc(db, "tasks", editId), { ...data, aviso: aviso || deleteField() });
+        await updateDoc(doc(db, "tasks", editId), { ...data, aviso: aviso || deleteField(), visto: deleteField() });
         notify(data.bol, "Tarefa alterada por " + me.nome, data.tit + " · prazo " + fmt(prazo), editId);
         const id = editId; editId = null; toast("Tarefa atualizada", "O bolsista foi avisado da mudança."); go("task", id); return;
       }

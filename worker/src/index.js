@@ -7,6 +7,9 @@ const FS = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(d
 let cachedToken = null;
 
 export default {
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(lembretes(env).catch(() => {}));
+  },
   async fetch(req, env) {
     const origin = req.headers.get("Origin") || "";
     const allowed = (env.ALLOWED_ORIGINS || "").split(",");
@@ -88,6 +91,77 @@ export default {
     }
   },
 };
+
+// ---------- lembretes automáticos (roda sozinho a cada 15 minutos) ----------
+const H = 3600e3;
+async function lembretes(env) {
+  const sa = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT);
+  const token = await accessToken(sa);
+  const auth = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+  const now = Date.now();
+  const q = await fetch(`${FS}:runQuery`, {
+    method: "POST", headers: auth,
+    body: JSON.stringify({ structuredQuery: { from: [{ collectionId: "tasks" }], where: { fieldFilter: { field: { fieldPath: "prazo" }, op: "GREATER_THAN", value: { integerValue: String(now - 30 * 24 * H) } } } } }),
+  });
+  if (!q.ok) return { erro: await q.text() };
+  const rows = (await q.json()).filter((r) => r.document);
+  const users = {};
+  const user = async (id) => {
+    if (!(id in users)) { const r = await fetch(`${FS}/users/${encodeURIComponent(id)}`, { headers: auth }); users[id] = r.ok ? fields(await r.json()) : null; }
+    return users[id];
+  };
+  const fmtH = (t) => new Date(t).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
+  let enviados = 0;
+  for (const r of rows) {
+    const id = r.document.name.split("/").pop();
+    const t = fields(r.document);
+    if (t.feito) continue;
+    const dl = t.aviso && t.aviso.ate ? t.aviso.ate : t.prazo;
+    if (!dl) continue;
+    const bol = await user(t.bol);
+    if (!bol || !bol.ativo) continue;
+    // 2 horas antes do prazo (não repete o que um aviso urgente acabou de mandar)
+    const urg = t.aviso && t.aviso.tipo === "urg";
+    if (dl > now && dl - now <= 2 * H && t.lembAntes !== dl && !urg && dl - (t.criado || 0) > 2 * H) {
+      await avisar(env, auth, t.bol, "Prazo chegando", `${t.tit} · entregar até ${fmtH(dl)}`, id);
+      await marcar(auth, id, "lembAntes", dl); enviados++;
+    }
+    // prazo vencido: avisa o bolsista e a supervisão
+    if (now > dl && t.lembAtraso !== dl) {
+      await avisar(env, auth, t.bol, "Prazo vencido", `${t.tit} · era até ${fmtH(dl)}. Entregue o quanto antes.`, id);
+      const sups = new Set([bol.sup, t.por].filter(Boolean));
+      for (const s of sups) await avisar(env, auth, s, "Tarefa atrasada", `${bol.nome} não entregou: ${t.tit}`, id);
+      await marcar(auth, id, "lembAtraso", dl); enviados++;
+    }
+  }
+  return { tarefas: rows.length, enviados };
+}
+async function marcar(auth, id, campo, valor) {
+  await fetch(`${FS}/tasks/${id}?updateMask.fieldPaths=${campo}`, {
+    method: "PATCH", headers: auth, body: JSON.stringify({ fields: { [campo]: { integerValue: String(valor) } } }),
+  });
+}
+// Grava o aviso na lista do app e manda o push pro celular.
+async function avisar(env, auth, to, tit, txt, taskId) {
+  const now = Date.now();
+  await fetch(`${FS}/notifs`, {
+    method: "POST", headers: auth,
+    body: JSON.stringify({ fields: { to: { stringValue: to }, tit: { stringValue: tit }, txt: { stringValue: txt }, taskId: { stringValue: taskId || "" }, por: { stringValue: "sistema" }, em: { integerValue: String(now) }, lida: { booleanValue: false }, push: { booleanValue: true } } }),
+  });
+  const tr = await fetch(`${FS}/pushTokens/${encodeURIComponent(to)}`, { headers: auth });
+  if (!tr.ok) return;
+  const tokens = fields(await tr.json()).tokens || [];
+  for (const tk of tokens) await enviar(env, auth, tk, tit, txt, taskId, "auto" + now);
+}
+async function enviar(env, auth, token, tit, txt, taskId, tag) {
+  const link = env.APP_URL + (taskId ? `#t-${taskId}` : "#avisos");
+  return fetch(`https://fcm.googleapis.com/v1/projects/${PROJECT}/messages:send`, {
+    method: "POST", headers: auth,
+    body: JSON.stringify({ message: { token, notification: { title: tit, body: txt }, data: { taskId: taskId || "" },
+      android: { priority: "HIGH", notification: { tag, default_sound: true } },
+      webpush: { headers: { Urgency: "high", TTL: "86400" }, notification: { icon: env.APP_URL + "icon-192.png", badge: env.APP_URL + "icon-192.png", tag }, fcm_options: { link } } } }),
+  });
+}
 
 // Confere o login do app com o próprio Firebase e devolve o id da pessoa.
 async function whoIs(idToken, apiKey) {

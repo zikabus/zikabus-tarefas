@@ -10,3 +10,7 @@ APP_URL = "https://zikabus.github.io/zikabus-tarefas/"
 ALLOWED_ORIGINS = "https://zikabus.github.io"
 
 # FIREBASE_SERVICE_ACCOUNT é um segredo: o GitHub Actions envia com "wrangler secret put".
+
+# Lembretes automáticos de prazo: roda a cada 15 minutos (gratuito).
+[triggers]
+crons = ["*/15 * * * *"]

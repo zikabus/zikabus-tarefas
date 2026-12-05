@@ -90,7 +90,7 @@ body{font-family:Lexend,system-ui,-apple-system,Roboto,sans-serif;background:var
 .hero{background:var(--pri);color:#fff;padding:max(16px,env(safe-area-inset-top)) 16px 16px;display:flex;flex-direction:column;gap:12px}
 .hero:has(.bus){padding-bottom:0}
 .hero:not(:has(.bus)){border-radius:0 0 22px 22px;margin-bottom:6px}
-.logo-w{height:20px;width:auto;display:block}
+.logo-w{height:20px;width:auto;display:block;align-self:flex-start;flex:none}
 .icon.dk{background:rgba(255,255,255,.12);border:0;color:#fff;width:42px;height:42px}
 .sign{background:var(--night);border:3px solid #2E4B80;border-radius:10px;padding:8px 12px;display:flex;flex-direction:column;gap:3px;overflow:hidden}
 .sign .s1{font-size:15px;color:var(--ora);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sign .s2{font-size:26px;color:var(--yel);white-space:nowrap;overflow:hidden;display:block}
@@ -141,6 +141,13 @@ body{font-family:Lexend,system-ui,-apple-system,Roboto,sans-serif;background:var
 @keyframes stamp{from{transform:rotate(-10deg) scale(1.8);opacity:0}}
 .btn{display:flex;align-items:center;justify-content:center;gap:8px;border-radius:14px}
 nav.bar{background:var(--pri);border:0;border-radius:22px 22px 0 0}nav.bar button{color:#C9D3E8}nav.bar button.on{color:var(--yel)}
+.hero.compact{gap:10px;padding-bottom:18px}
+.card.form{display:flex;flex-direction:column;gap:2px;border-radius:16px}
+.note{display:flex;flex-direction:column;gap:4px;text-align:left;width:100%;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font:inherit;color:inherit;cursor:pointer}
+.note .when{font-size:15px;color:var(--mut)}.note b{font-size:15px}.note span:last-child{font-size:14px;color:#39435C}
+.note.new{border:2px solid var(--pri)}.note.new .when{color:var(--urg)}
+.seen{display:inline-flex;align-items:center;gap:4px;color:var(--ok);font-size:12px;white-space:nowrap}.seen.no{color:#9A5A1E}
+.nextbar .nx .seen{display:flex;margin-top:2px}
 .top{padding-top:max(18px,env(safe-area-inset-top))}
 .dot.done::after,.stop .pin svg{pointer-events:none}
 </style>

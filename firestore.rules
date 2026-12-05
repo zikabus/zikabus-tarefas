@@ -31,11 +31,11 @@ service cloud.firestore {
     match /tasks/{id} {
       allow read: if sup() || (active() && resource.data.bol == request.auth.uid);
       allow create, delete: if sup();
-      // Bolsista só pode concluir a própria tarefa (link, observação) e limpar o aviso.
+      // Bolsista só pode concluir a própria tarefa (link, observação), limpar o aviso e marcar que viu.
       allow update: if sup()
         || (active() && resource.data.bol == request.auth.uid
             && request.resource.data.bol == resource.data.bol
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['feito', 'link', 'obs', 'aviso']));
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['feito', 'link', 'obs', 'aviso', 'visto']));
     }
 
     match /notifs/{id} {
