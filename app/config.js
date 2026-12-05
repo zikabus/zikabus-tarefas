@@ -17,4 +17,5 @@ export const PUSH_URL = "https://zikabus-push.zikabusufpr.workers.dev/";
 // E-mail de login do admin (o único que pode criar contas). Tem que ser igual ao de firestore.rules.
 export const ADMIN_EMAIL = "ctnsatano@gmail.com";
 
-export const APP_VERSION = "1.0.0";
+// Preenchido sozinho a cada publicação (GitHub Actions). Não precisa mexer.
+export const APP_VERSION = "__VERSION__";

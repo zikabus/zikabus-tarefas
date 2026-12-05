@@ -84,7 +84,7 @@ const V = {
   login() {
     return `<div class="main" style="padding-top:48px"><div style="text-align:center;margin-bottom:24px"><img src="logo.png" alt="ZikaBus LabMóvel" class="logo" style="height:auto;width:230px;margin:0 auto 14px"><div style="width:48px;height:4px;border-radius:2px;background:var(--teal);margin:0 auto 12px"></div><h1 style="margin:0;font-size:22px">Tarefas da equipe</h1></div>
 <form id="fLogin"><div class="field"><label for="le">E-mail</label><input id="le" type="email" autocomplete="username" required></div><div class="field"><label for="ls">Senha</label><input id="ls" type="password" autocomplete="current-password" required></div><p class="err" id="lerr"></p><button class="btn">Entrar</button></form>
-<div class="card sub">Não tem conta ou esqueceu a senha? Fale com a supervisão.</div></div>`;
+<div class="card sub">Não tem conta ou esqueceu a senha? Fale com a supervisão.</div><div class="ver">Versão ${esc(verLabel())}</div></div>`;
   },
   semAcesso() {
     return `<div class="main" style="padding-top:64px"><img src="logo.png" alt="ZikaBus LabMóvel" class="logo" style="height:auto;width:200px;margin:0 auto 18px"><div class="card"><b>${me && me.ativo === false ? "Conta desativada" : "Sem acesso"}</b><p class="sub">${me && me.ativo === false ? "Sua conta foi desativada. Fale com a supervisão." : "Esse login ainda não faz parte da equipe. Fale com a supervisão."}</p></div><button class="btn sec" id="logout">Sair</button></div>`;
@@ -157,7 +157,7 @@ ${avisoTipo === "urg" ? `<div class="pills">${[30, 60, 120].map((m) => `<button 
     const hdr = me.troca ? head("Minha conta", "", null, true) : head("Minha conta", "", "home");
     return hdr + `<div class="main">${me.troca ? `<div class="alert am">Você entrou com a senha padrão. Crie a sua senha para continuar.</div>` : ""}<div class="card"><b>${esc(me.nome)}</b><div class="sub">${me.papel === "bol" ? "Bolsista · com " + esc(U(me.sup).nome) : me.papel === "admin" ? "Admin" : "Supervisor(a)"} · ${esc(me.email)}</div></div>
 <form id="fPass"><div class="field"><label for="pa">Senha atual</label><input id="pa" type="password" required autocomplete="current-password" placeholder="A senha que a supervisão te passou"></div><div class="field"><label for="pn">Nova senha</label><input id="pn" type="password" minlength="6" required autocomplete="new-password" placeholder="Mínimo de 6 caracteres"></div><div class="field"><label for="pc">Repita a nova senha</label><input id="pc" type="password" required autocomplete="new-password"></div><p class="err" id="perr"></p><button class="btn">Salvar nova senha</button></form>
-<button class="btn sec" id="logout" style="color:var(--urg)">Sair do app</button><div class="sub" style="text-align:center">Versão ${APP_VERSION}</div></div>`;
+<button class="btn sec" id="logout" style="color:var(--urg)">Sair do app</button><div class="ver">Versão ${esc(verLabel())}${newVer ? ` · nova versão ${esc(newVer.version)} disponível` : " · atualizada"}</div><button class="btn sec" id="checkUpd">Procurar atualização</button></div>`;
   },
 };
 
@@ -323,6 +323,30 @@ document.addEventListener("submit", async (e) => {
     }
   } catch (err) { fail(err); } finally { busy = false; if (btn && btn.isConnected) btn.disabled = false; }
 });
+
+// ---------- versão e atualização ----------
+let newVer = null;
+const verLabel = () => (APP_VERSION.startsWith("__") ? "de teste" : APP_VERSION);
+async function checkUpdate(manual) {
+  if (APP_VERSION.startsWith("__")) { if (manual) toast("Versão de teste", "Sem atualização pra procurar."); return; }
+  try {
+    const v = await (await fetch("version.json?t=" + Date.now(), { cache: "no-store" })).json();
+    newVer = v.version && v.version !== APP_VERSION ? v : null;
+    const box = document.getElementById("upd");
+    box.innerHTML = newVer ? `<div class="upd" role="status"><div style="flex:1"><b>Nova versão ${esc(newVer.version)}</b>${newVer.notas ? `<div style="opacity:.9">${esc(newVer.notas)}</div>` : ""}</div><button id="doUpd">Atualizar</button></div>` : "";
+    if (manual && !newVer) toast("Tudo certo", "Você já está na versão mais nova (" + APP_VERSION + ").");
+    if (view === "conta") render();
+  } catch (e) { if (manual) toast("Sem internet", "Não deu pra procurar atualização agora."); }
+}
+async function doUpdate() {
+  document.getElementById("upd").innerHTML = '<div class="upd">Atualizando…</div>';
+  try { await swReg?.update(); const ks = await caches.keys(); await Promise.all(ks.map((k) => caches.delete(k))); } catch {}
+  location.reload();
+}
+document.addEventListener("click", (e) => { if (e.target.closest("#doUpd")) doUpdate(); if (e.target.closest("#checkUpd")) checkUpdate(true); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkUpdate(false); });
+setInterval(() => checkUpdate(false), 30 * 60e3);
+checkUpdate(false);
 
 // ---------- instalação e atualização ----------
 (async () => {

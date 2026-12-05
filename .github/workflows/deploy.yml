@@ -55,6 +55,14 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - name: Carimbar a versão
+        env:
+          NOTAS: ${{ github.event.head_commit.message }}
+          VERSAO: 1.0.${{ github.run_number }}
+        run: |
+          sed -i "s/__VERSION__/$VERSAO/g" app/config.js app/firebase-messaging-sw.js
+          node -e 'const n=(process.env.NOTAS||"").split("\n")[0].slice(0,140);require("fs").writeFileSync("app/version.json",JSON.stringify({version:process.env.VERSAO,notas:n,data:new Date().toISOString()}))'
+          cat app/version.json
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
