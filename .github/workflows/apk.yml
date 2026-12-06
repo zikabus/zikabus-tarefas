@@ -27,7 +27,7 @@ jobs:
       - name: Montar projeto Capacitor
         run: |
           mkdir -p build/www
-          cp app/index.html app/*.png app/capacitor.js build/www/
+          cp -r app/index.html app/*.png app/capacitor.js app/img build/www/
           cd build
           npm init -y >/dev/null
           PLUGINS=""
