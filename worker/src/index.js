@@ -28,6 +28,7 @@ export default {
     try {
       const idToken = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
       const body = await req.json().catch(() => ({}));
+      if (new URL(req.url).pathname === "/excluir-conta") return json(await excluirConta(idToken, body, env), 200);
       const notifId = String(body.notifId || "");
       if (!idToken || !/^[A-Za-z0-9]{1,40}$/.test(notifId)) return json({ erro: "pedido inválido" }, 400);
 
@@ -176,6 +177,26 @@ async function enviar(env, auth, token, tit, txt, taskId, tag) {
   });
 }
 
+// Admin exclui uma conta de vez: login, perfil, celulares cadastrados e tarefas da pessoa.
+async function excluirConta(idToken, body, env) {
+  const caller = await whoIs(idToken, env.FIREBASE_API_KEY);
+  const alvo = String(body.uid || "");
+  if (!caller || !/^[A-Za-z0-9]{1,128}$/.test(alvo) || alvo === caller) return { erro: "pedido inválido" };
+  const token = await accessToken(JSON.parse(env.FIREBASE_SERVICE_ACCOUNT));
+  const auth = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+  const me = await fetch(`${FS}/users/${caller}`, { headers: auth });
+  if (!me.ok || fields(await me.json()).papel !== "admin") return { erro: "só o admin pode excluir contas" };
+  const al = await fetch(`${FS}/users/${alvo}`, { headers: auth });
+  if (al.ok && fields(await al.json()).papel === "admin") return { erro: "não dá pra excluir o admin" };
+  const q = await fetch(`${FS}:runQuery`, { method: "POST", headers: auth, body: JSON.stringify({ structuredQuery: { from: [{ collectionId: "tasks" }], where: { fieldFilter: { field: { fieldPath: "bol" }, op: "EQUAL", value: { stringValue: alvo } } } } }) });
+  let tarefas = 0;
+  if (q.ok) for (const row of await q.json()) if (row.document) { await fetch(`https://firestore.googleapis.com/v1/${row.document.name}`, { method: "DELETE", headers: auth }); tarefas++; }
+  await fetch(`${FS}/pushTokens/${alvo}`, { method: "DELETE", headers: auth });
+  await fetch(`${FS}/users/${alvo}`, { method: "DELETE", headers: auth });
+  const d = await fetch(`https://identitytoolkit.googleapis.com/v1/projects/${PROJECT}/accounts:delete`, { method: "POST", headers: auth, body: JSON.stringify({ localId: alvo }) });
+  return { ok: true, tarefas, login: d.ok };
+}
+
 // Confere o login do app com o próprio Firebase e devolve o id da pessoa.
 async function whoIs(idToken, apiKey) {
   const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${apiKey}`, {
@@ -226,7 +247,7 @@ async function accessToken(sa) {
   const head = enc({ alg: "RS256", typ: "JWT" });
   const claim = enc({
     iss: sa.client_email,
-    scope: "https://www.googleapis.com/auth/datastore https://www.googleapis.com/auth/firebase.messaging",
+    scope: "https://www.googleapis.com/auth/cloud-platform https://www.googleapis.com/auth/datastore https://www.googleapis.com/auth/firebase.messaging",
     aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600,
   });
   const pem = sa.private_key.replace(/-----[^-]+-----/g, "").replace(/\s+/g, "");

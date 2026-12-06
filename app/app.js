@@ -284,7 +284,7 @@ ${isSup(me) ? `<button class="btn" data-go="nova" data-evp="${esc(e.id)}">${svg(
     const ps = Object.entries(users).filter(([id]) => id !== uid).sort((a, b) => a[1].nome.localeCompare(b[1].nome));
     const sups = Object.entries(users).filter(([, u]) => isSup(u) && u.ativo);
     return top2("TRIPULAÇÃO", "Equipe e contas", null) + `<div class="main"><form class="card form" id="fUser"><b style="display:block;margin-bottom:10px">Cadastrar pessoa</b><div class="field"><label for="un">Nome</label><input id="un" required maxlength="60"></div><div class="field"><label for="ue">E-mail</label><input id="ue" type="email" required></div><div class="field"><label for="us">Senha padrão</label><input id="us" value="zikabus2027" required minlength="6"></div><div class="field"><label for="up">Papel</label><select id="up"><option value="bol">Bolsista</option><option value="sup">Supervisor</option></select></div><div class="field" id="usupw"><label for="usup">Supervisor responsável</label><select id="usup">${sups.map(([id, s]) => `<option value="${id}">${esc(s.nome)}</option>`).join("")}</select></div><p class="err" id="uerr"></p><button class="btn">Criar conta</button><div class="sub" style="margin-top:8px">No primeiro acesso, o app pede pra pessoa criar a própria senha.</div></form>
-<span class="led" style="font-size:20px;color:var(--pri)">TRIPULAÇÃO (${ps.length})</span><div class="card list">${ps.map(([id, u]) => `<div><div style="flex:1 1 100%"><b style="font-size:15px">${esc(u.nome)}</b><div class="sub">${esc(u.email)} · ${u.papel === "bol" ? "Bolsista" : "Supervisor(a)"}${u.ativo ? "" : " · desativado"}</div></div>${u.papel === "bol" ? `<label class="sub" style="flex:1 1 100%;margin:0;font-weight:400" for="sup-${id}">Supervisor responsável</label><select id="sup-${id}" data-supof="${id}" style="flex:1 1 100%;min-height:44px">${sups.map(([sid, s]) => `<option value="${sid}" ${sid === u.sup ? "selected" : ""}>${esc(s.nome)}</option>`).join("")}</select>` : ""}<button class="btn sec sm" style="flex:1" data-reset="${id}">Enviar e-mail de senha</button><button class="btn sec sm" style="flex:1" data-toggle="${id}">${u.ativo ? "Desativar" : "Ativar"}</button></div>`).join("") || '<div class="sub">Ninguém cadastrado ainda.</div>'}</div></div>`;
+<span class="led" style="font-size:20px;color:var(--pri)">TRIPULAÇÃO (${ps.length})</span><div class="card list">${ps.map(([id, u]) => `<div><div style="flex:1 1 100%"><b style="font-size:15px">${esc(u.nome)}</b><div class="sub">${esc(u.email)} · ${u.papel === "bol" ? "Bolsista" : "Supervisor(a)"}${u.ativo ? "" : " · desativado"}</div></div>${u.papel === "bol" ? `<label class="sub" style="flex:1 1 100%;margin:0;font-weight:400" for="sup-${id}">Supervisor responsável</label><select id="sup-${id}" data-supof="${id}" style="flex:1 1 100%;min-height:44px">${sups.map(([sid, s]) => `<option value="${sid}" ${sid === u.sup ? "selected" : ""}>${esc(s.nome)}</option>`).join("")}</select>` : ""}<button class="btn sec sm" style="flex:1" data-reset="${id}">Enviar e-mail de senha</button><button class="btn sec sm" style="flex:1" data-toggle="${id}">${u.ativo ? "Desativar" : "Ativar"}</button>${u.papel !== "admin" ? `<button class="btn sec sm" style="flex:1 1 100%;color:var(--urg)" data-del="${id}">Excluir conta</button>` : ""}</div>`).join("") || '<div class="sub">Ninguém cadastrado ainda.</div>'}</div></div>`;
   },
   conta() {
     const hdr = me.troca ? top2("BEM-VINDO A BORDO", "Crie sua senha", null, true) : top2("MEU BILHETE", "Minha conta");
@@ -401,6 +401,17 @@ document.addEventListener("click", async (e) => {
       toast("Tarefa devolvida", "Voltou pra lista de pendentes de " + U(t.bol).nome + "."); go("home"); return;
     }
     if (d.reset) { const u = U(d.reset); await sendPasswordResetEmail(auth, u.email); toast("E-mail enviado", u.nome + " vai receber um link pra criar uma senha nova."); return; }
+    if (d.del) {
+      const u = U(d.del), n = tasks.filter((t) => t.bol === d.del).length;
+      if (isSup(u) && Object.values(users).some((x) => x.papel === "bol" && x.ativo && x.sup === d.del)) { toast("Antes, troque o supervisor", "Passe os bolsistas de " + u.nome + " para outro supervisor."); return; }
+      if (delArm !== d.del) { delArm = d.del; b.textContent = n ? `Toque de novo: apaga a conta e ${n} tarefa${n > 1 ? "s" : ""}` : "Toque de novo pra excluir de vez"; return; }
+      delArm = false; b.textContent = "Excluindo…";
+      const tok = await auth.currentUser.getIdToken();
+      const res = await fetch(PUSH_URL + "excluir-conta", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ uid: d.del }) }).then((x) => x.json()).catch(() => ({ erro: "sem conexão" }));
+      if (res.ok) toast("Conta excluída", u.nome + " foi removido" + (res.tarefas ? ` junto com ${res.tarefas} tarefa${res.tarefas > 1 ? "s" : ""}.` : "."));
+      else toast("Não deu pra excluir", res.erro || "Tente de novo.");
+      render(); return;
+    }
     if (d.toggle) {
       const u = U(d.toggle);
       if (u.ativo && isSup(u) && Object.values(users).some((x) => x.papel === "bol" && x.ativo && x.sup === d.toggle)) { toast("Antes, troque o supervisor", "Passe os bolsistas de " + u.nome + " para outro supervisor."); return; }
