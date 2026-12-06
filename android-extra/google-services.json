@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1527336607",
+    "project_id": "zikabus-tarefas",
+    "storage_bucket": "zikabus-tarefas.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1527336607:android:8be3b0e6318800690c5caa",
+        "android_client_info": {
+          "package_name": "br.zikabus.tarefas"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBMHC_qjTaNTWrx6b0XdXrGQqbTV7plejM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
