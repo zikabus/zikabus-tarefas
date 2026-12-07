@@ -142,7 +142,7 @@ function pushCard() {
 // ---------- telas ----------
 const V = {
   login() {
-    return `<header class="hero"><img class="logo-w" src="logo-branco.png" alt="ZikaBus LabMóvel" style="height:26px"><div class="sign"><span class="led s1">LABMÓVEL ZIKABUS · TAREFAS DA EQUIPE</span><span class="led s2">BEM-VINDO A BORDO</span></div>${busSide}</header><div class="main">
+    return `<header class="hero"><img class="logo-w" src="logo-branco.png" alt="ZikaBus LabMóvel" style="height:26px"><div class="sign"><span class="led s1">LABMÓVEL ZIKABUS · TAREFAS DA EQUIPE</span><span class="led s2">BEM-VINDO A BORDO</span></div><img class="busimg" src="img/onibus.webp" alt="Ônibus do LabMóvel ZikaBus" width="720" height="247"></header><div class="main">
 <form id="fLogin" class="card form"><div class="field"><label for="le">E-mail</label><input id="le" type="email" autocomplete="username" required></div><div class="field"><label for="ls">Senha</label><input id="ls" type="password" autocomplete="current-password" required></div><p class="err" id="lerr"></p><button class="btn">${svg("arrow", 20)} Embarcar</button></form>
 <div class="card sub">Não tem conta ou esqueceu a senha? Fale com a supervisão.</div>${!NATIVO && /android/i.test(navigator.userAgent) ? `<a class="btn sec" href="${APK_URL}" style="display:flex;align-items:center;justify-content:center;text-decoration:none">Baixar o app (APK Android)</a>` : ""}<div class="ver">Versão ${esc(verLabel())}</div></div>`;
   },
